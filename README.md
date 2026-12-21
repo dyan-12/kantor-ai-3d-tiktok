@@ -14,7 +14,7 @@ Aplikasi web interaktif berbasis **Next.js (App Router)**, **TypeScript**, **Tai
   3. *Script & Copywriter* menyusun hook, caption, dan hashtag TikTok.
   4. *Video Editor* menyiapkan paket instruksi pemotongan FFmpeg 9:16 (dan mengeksekusi FFmpeg lokal jika tersedia di mode dev).
   5. *QC & Approval Officer* menghentikan pipeline di status `PENDING_APPROVAL` dan menampilkan panel **"Laporan Pratinjau Siap Upload"** (`<video controls>`, editor Caption/Hashtag real-time ke Neon, tombol **"Setujui & Buka Kunci Publisher"**, serta tombol **"Minta Revisi"**).
-- **Modal Pengaturan API**: Mengatur `GEMINI_API_KEY` dan model (default: *Gemini Hydrogen / `gemini-2.5-flash`*) langsung dari antarmuka.
+- **Modal Pengaturan API**: Mengatur `GEMINI_API_KEY` dan model (default: *Gemini Hydrogen / `gemini-3.5-flash-lite`*) langsung dari antarmuka.
 
 ---
 

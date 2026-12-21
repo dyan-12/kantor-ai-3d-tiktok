@@ -21,7 +21,7 @@ ZONA ATAS: SPESIFIKASI KEBUTUHAN PRODUK (BLUEPRINT AWAL)
 ## 3. Arsitektur & Lingkungan Kerja
 - **Framework:** Next.js (App Router) + TypeScript + Tailwind CSS
 - **3D Engine:** Three.js (`three`, `@types/three`, `@react-three/fiber`, `@react-three/drei`)
-- **AI Engine:** Google Gemini SDK (`@google/genai`) dengan konfigurasi API Key dari modal Pengaturan API (default model: Gemini Hydrogen / `gemini-2.5-flash`).
+- **AI Engine:** Google Gemini SDK (`@google/genai`) dengan konfigurasi API Key dari modal Pengaturan API (default model: Gemini Hydrogen / `gemini-3.5-flash-lite`).
 - **Database:** PostgreSQL Neon (`@neondatabase/serverless` + `drizzle-orm` + `drizzle-kit`) melalui `DATABASE_URL`, dengan fallback penyimpanan lokal otomatis untuk mode dev jika `DATABASE_URL` belum diisi.
 - **Storage Upload:** Vercel Blob (`@vercel/blob` via `BLOB_READ_WRITE_TOKEN`) dengan fallback penyimpanan lokal `public/uploads` untuk mode dev.
 - **Deployment Target:** GitHub & Vercel (`npm run build` bebas error TypeScript & ESLint).
@@ -70,6 +70,6 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - `/api/projects/[id]/publish` menolak (HTTP 403) bila status proyek belum `APPROVED` via persetujuan manual Owner.
 - **Log Pembaruan:**
   - Inisiasi `ZettBOT.md` dan `prd.md` sesuai standar ZettBOT v4.1.
-  - Implementasi lengkap backend Drizzle Neon, API CRUD + pipeline, Kantor 3D 2 lantai, modal Pengaturan API (default Gemini Hydrogen / `gemini-2.5-flash`), modal Proyek Baru (upload/URL/sampel WebM), dan Panel Laporan Pratinjau Siap Upload.
+  - Implementasi lengkap backend Drizzle Neon, API CRUD + pipeline, Kantor 3D 2 lantai, modal Pengaturan API (default Gemini Hydrogen / `gemini-3.5-flash-lite`), modal Proyek Baru (upload/URL/sampel WebM), dan Panel Laporan Pratinjau Siap Upload.
   - Verifikasi `tsc --noEmit`, `npm run lint`, dan `npm run build` sukses bersih tanpa error.
   - Push ke GitHub (`dyan-12/kantor-ai-3d-tiktok`) serta penambahan GitHub Actions CI (`.github/workflows/ci.yml`).

@@ -1,10 +1,10 @@
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export const GEMINI_MODEL_OPTIONS = [
   {
-    id: "gemini-2.5-flash",
-    label: "Gemini Hydrogen (gemini-2.5-flash)",
-    description: "Default cepat & multimodal untuk analisis video TikTok",
+    id: "gemini-3.5-flash-lite",
+    label: "Gemini Hydrogen (gemini-3.5-flash-lite)",
+    description: "Default cepat & multimodal aktif untuk analisis video TikTok",
   },
   {
     id: "gemini-2.5-pro",
@@ -12,9 +12,9 @@ export const GEMINI_MODEL_OPTIONS = [
     description: "Penalaran mendalam untuk skrip & strategi konten kompleks",
   },
   {
-    id: "gemini-2.0-flash",
-    label: "Gemini 2.0 Flash (gemini-2.0-flash)",
-    description: "Alternatif stabil latensi rendah",
+    id: "gemini-2.5-flash",
+    label: "Gemini 2.5 Flash (Legacy)",
+    description: "Model generasi sebelumnya (khusus akun lama)",
   },
 ];
 

@@ -25,6 +25,7 @@ import type {
   ProjectStatus,
   VideoProjectRecord,
 } from "@/types/agency";
+import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import type { CameraPreset } from "./office-3d/OfficeScene";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
@@ -41,7 +42,7 @@ const OfficeScene = dynamic(() => import("./office-3d/OfficeScene"), {
 
 const GEMINI_KEY_STORAGE = "kantor_ai_gemini_key";
 const GEMINI_MODEL_STORAGE = "kantor_ai_gemini_model";
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = DEFAULT_GEMINI_MODEL;
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -425,7 +426,10 @@ export function AgencyWorkspace() {
                 </span>
                 <span className="hidden sm:inline">&bull;</span>
                 <span className="hidden sm:inline text-slate-300">
-                  Model: {geminiModel === "gemini-2.5-flash" ? "Gemini Hydrogen (2.5 Flash)" : geminiModel}
+                  Model:{" "}
+                  {geminiModel === DEFAULT_GEMINI_MODEL
+                    ? "Gemini Hydrogen (3.5 Flash Lite)"
+                    : geminiModel}
                 </span>
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, X } from "lucide-react";
-import { GEMINI_MODEL_OPTIONS } from "@/lib/gemini-models";
+import { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_OPTIONS } from "@/lib/gemini-models";
 
 interface ApiSettingsModalProps {
   open: boolean;
@@ -71,7 +71,7 @@ export function ApiSettingsModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    onSave(draftKey.trim(), draftModel.trim() || "gemini-2.5-flash");
+    onSave(draftKey.trim(), draftModel.trim() || DEFAULT_GEMINI_MODEL);
     onClose();
   }
 
@@ -172,7 +172,7 @@ export function ApiSettingsModal({
               type="text"
               value={draftModel}
               onChange={(e) => setDraftModel(e.target.value)}
-              placeholder="gemini-2.5-flash"
+              placeholder={DEFAULT_GEMINI_MODEL}
               aria-label="ID Model Gemini"
               className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2 font-mono text-xs text-slate-300 focus:border-sky-500 focus:outline-none"
             />
