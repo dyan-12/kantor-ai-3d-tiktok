@@ -60,16 +60,16 @@ ZONA ATAS: SPESIFIKASI KEBUTUHAN PRODUK (BLUEPRINT AWAL)
 ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
 ================================================================================
 
-- **Status Arsitektur:** Terimplementasi penuh (Next.js 16.5 App Router + TypeScript + Tailwind CSS + R3F/Drei 3D Office + Google Gemini SDK `@google/genai` + Drizzle ORM / Neon PostgreSQL + Vercel Blob / Local Dev Store).
+- **Status Arsitektur:** Terimplementasi penuh dan live di produksi (`https://kantor-ai-bgdyan.vercel.app/`). Stack: Next.js 16.5 App Router + TypeScript + Tailwind CSS + R3F/Drei Gedung 3D Isometrik 3 Lantai + Google Gemini SDK (`@google/genai`, default `gemini-3.5-flash-lite`) + Drizzle ORM / Neon PostgreSQL + Vercel Blob.
 - **Skema Aktif:**
-  - `agents` (`id`, `name`, `role`, `floor`, `status`, `systemPrompt`) — ter-seed 6 agen (Lantai 2: CEO Orchestrator; Lantai 1: Video Analyst, Script & Copywriter, Video Editor, QC & Approval Officer, TikTok Publisher [Terkunci]).
+  - `agents` (`id`, `name`, `role`, `floor` 1–3, `room`, `status`, `activity`, `currentTask`, `systemPrompt`) — ter-seed 19 karyawan:
+    - **Lantai 3**: `CEO (Orchestrator)`, `Creative Director`, `Karyawan Santai (Game)`.
+    - **Lantai 2**: `Studio Suara (2)`, `Studio Motion (2)`, `Ruang Editing (2)`, `Karyawan Santai (Lounge)`.
+    - **Lantai 1**: `Tim Riset & Video Analyst (2)`, `SEO Specialist (2)`, `Penulis Naskah (2)`, `QC & Approval Officer (1)`, `TikTok Publisher [Terkunci] (1)`, `Resepsionis & Admin (1)`.
   - `video_projects` (`id` `VID-YYYYMM-XXX`, `title`, `rawVideoUrl`, `editedVideoUrl`, `geminiAnalysis`, `caption`, `hashtags`, `status`, `revisionNotes`, `createdAt`, `updatedAt`).
   - `office_memos` (`id` `MEMO-YYYYMM-XXX`, `projectId`, `fromAgent`, `toAgent`, `message`, `createdAt`).
 - **Gerbang Human-in-the-Loop Aktif:**
   - Pipeline wajib berhenti di `PENDING_APPROVAL` (`QC & Approval Officer` status `WAITING_APPROVAL`, `TikTok Publisher` terkunci).
   - `/api/projects/[id]/publish` menolak (HTTP 403) bila status proyek belum `APPROVED` via persetujuan manual Owner.
 - **Log Pembaruan:**
-  - Inisiasi `ZettBOT.md` dan `prd.md` sesuai standar ZettBOT v4.1.
-  - Implementasi lengkap backend Drizzle Neon, API CRUD + pipeline, Kantor 3D 2 lantai, modal Pengaturan API (default Gemini Hydrogen / `gemini-3.5-flash-lite`), modal Proyek Baru (upload/URL/sampel WebM), dan Panel Laporan Pratinjau Siap Upload.
-  - Verifikasi `tsc --noEmit`, `npm run lint`, dan `npm run build` sukses bersih tanpa error.
-  - Push ke GitHub (`dyan-12/kantor-ai-3d-tiktok`) serta penambahan GitHub Actions CI (`.github/workflows/ci.yml`).
+  - Upgrade arsitektur Kantor 3D menjadi gedung **cutaway isometrik 3 lantai (19 karyawan)** lengkap dengan lift kaca, karpet zona warna, ruang game pingpong, lounge sofa, lobby resepsionis, avatar manusia low-poly, bar aktivitas bawah kanvas, **Progres Produksi Real-Time**, **Obrolan Tim Kantor interaktif**, dan **Pantauan Aktivitas Karyawan**.

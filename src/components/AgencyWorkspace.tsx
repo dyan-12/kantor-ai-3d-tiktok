@@ -11,7 +11,6 @@ import {
   KeyRound,
   Layers,
   Lock,
-  MessageSquare,
   Plus,
   RefreshCw,
   Search,
@@ -20,29 +19,43 @@ import {
 } from "lucide-react";
 import type {
   AgencySnapshot,
+  AgentActivity,
   AgentRecord,
   OfficeMemoRecord,
   ProjectStatus,
   VideoProjectRecord,
 } from "@/types/agency";
-import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import type { CameraPreset } from "./office-3d/OfficeScene";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
 import { NewProjectModal } from "./NewProjectModal";
+import { TeamMonitorPanel } from "./TeamMonitorPanel";
 
 const OfficeScene = dynamic(() => import("./office-3d/OfficeScene"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full min-h-[420px] items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-xs text-slate-400">
-      Memuat Kantor 3D Interaktif (2 Lantai)...
+    <div className="flex h-full min-h-[460px] items-center justify-center rounded-xl border border-slate-800 bg-[#070b14] text-xs text-slate-400">
+      Memuat Kantor 3D Isometrik (3 Lantai &bull; 19 Karyawan)...
     </div>
   ),
 });
 
 const GEMINI_KEY_STORAGE = "kantor_ai_gemini_key";
 const GEMINI_MODEL_STORAGE = "kantor_ai_gemini_model";
-const DEFAULT_MODEL = DEFAULT_GEMINI_MODEL;
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+const ACTIVITY_PILLS: Array<{
+  key: AgentActivity;
+  dotColor: string;
+}> = [
+  { key: "Kerja", dotColor: "bg-indigo-400" },
+  { key: "Ngobrol", dotColor: "bg-cyan-400" },
+  { key: "Makan", dotColor: "bg-amber-400" },
+  { key: "Ngopi", dotColor: "bg-orange-400" },
+  { key: "Istirahat", dotColor: "bg-emerald-400" },
+  { key: "Main Game", dotColor: "bg-pink-400" },
+  { key: "Jalan", dotColor: "bg-slate-400" },
+];
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,6 +68,9 @@ export function AgencyWorkspace() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<AgentRecord | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>("overview");
+  const [highlightedActivity, setHighlightedActivity] = useState<
+    AgentActivity | "ALL"
+  >("ALL");
 
   // Search & Filter (executed on backend)
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,7 +79,7 @@ export function AgencyWorkspace() {
   // Modals & Mobile Tabs
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<"3d" | "projects" | "memos">("3d");
+  const [mobileTab, setMobileTab] = useState<"3d" | "projects" | "team">("3d");
 
   // Gemini Settings (client localStorage)
   const [geminiKey, setGeminiKey] = useState("");
@@ -123,7 +139,6 @@ export function AgencyWorkspace() {
         return data.agents.find((a) => a.id === prev.id) ?? data.agents[0] ?? null;
       });
     } catch {
-      // Silent retry on poll; manual click displays toast
       if (manual) {
         setToast({
           type: "error",
@@ -192,6 +207,22 @@ export function AgencyWorkspace() {
     );
   }, [snapshot]);
 
+  const activityCounts = useMemo(() => {
+    const counts: Record<AgentActivity, number> = {
+      Kerja: 0,
+      Ngobrol: 0,
+      Makan: 0,
+      Ngopi: 0,
+      Istirahat: 0,
+      "Main Game": 0,
+      Jalan: 0,
+    };
+    for (const a of snapshot?.agents ?? []) {
+      counts[a.activity] = (counts[a.activity] ?? 0) + 1;
+    }
+    return counts;
+  }, [snapshot]);
+
   function handleSaveApiSettings(nextKey: string, nextModel: string) {
     setGeminiKey(nextKey);
     setGeminiModel(nextModel);
@@ -212,34 +243,34 @@ export function AgencyWorkspace() {
         ? [
             {
               key: "EDITOR",
-              label: "Video Editor (Lantai 1) sedang merender revisi FFmpeg...",
+              label: "Tim Lantai 2 (Suara, Motion, Editing) merender revisi FFmpeg...",
             },
             {
               key: "QC",
               label:
-                "QC & Approval Officer menyiapkan Laporan Pratinjau Siap Upload...",
+                "Sinta (QC & Approval Officer) menyiapkan Laporan Pratinjau Siap Upload...",
             },
           ]
         : [
             {
               key: "ANALYST",
               label:
-                "Video Analyst (Lantai 1) menganalisis video via Gemini Multimodal...",
+                "Tim Riset & Analyst (Lantai 1) menganalisis video via Gemini Multimodal...",
             },
             {
               key: "COPYWRITER",
               label:
-                "Script & Copywriter menyusun hook, caption, dan hashtag...",
+                "Tim SEO & Penulis Naskah (Lantai 1) meracik hook, caption, dan hashtag...",
             },
             {
               key: "EDITOR",
               label:
-                "Video Editor menyiapkan paket pemotongan FFmpeg 9:16...",
+                "Studio Suara, Motion & Editing (Lantai 2) memproduksi klip FFmpeg 9:16...",
             },
             {
               key: "QC",
               label:
-                "QC & Approval Officer menghentikan pipeline di PENDING_APPROVAL...",
+                "Sinta (QC) menghentikan pipeline di PENDING_APPROVAL untuk Owner...",
             },
           ];
 
@@ -287,7 +318,7 @@ export function AgencyWorkspace() {
     rawVideoUrl: string;
     targetInstruction: string;
   }) {
-    setBusyStage("CEO (Lantai 2) menerima brief dan mendelegasikan tugas...");
+    setBusyStage("Pak Arya (CEO Lantai 3) menerima brief dan mendelegasikan tugas...");
     try {
       const res = await fetch("/api/projects", {
         method: "POST",
@@ -338,7 +369,7 @@ export function AgencyWorkspace() {
 
   async function handleApproveAndUnlock(projectId: string) {
     setBusyStage(
-      "Persetujuan Owner diterima — membuka kunci TikTok Publisher..."
+      "Persetujuan Owner diterima — membuka kunci TikTok Publisher (Zeta)..."
     );
     try {
       const approveRes = await fetch(`/api/projects/${projectId}/approve`, {
@@ -352,7 +383,7 @@ export function AgencyWorkspace() {
       await delay(900);
 
       setBusyStage(
-        "TikTok Publisher (Terbuka) menuntaskan tahapan akhir publikasi..."
+        "Zeta (TikTok Publisher Terbuka) menuntaskan tahapan akhir publikasi..."
       );
       const pubRes = await fetch(`/api/projects/${projectId}/publish`, {
         method: "POST",
@@ -373,7 +404,7 @@ export function AgencyWorkspace() {
   }
 
   async function handleRequestRevision(projectId: string, notes: string) {
-    setBusyStage("Mengembalikan proyek ke Video Editor dengan catatan revisi...");
+    setBusyStage("Mengembalikan proyek ke Video Editor Lantai 2 dengan catatan revisi...");
     try {
       const res = await fetch(`/api/projects/${projectId}/revision`, {
         method: "POST",
@@ -400,13 +431,35 @@ export function AgencyWorkspace() {
     }
   }
 
+  async function handleSendOwnerChat(payload: {
+    projectId: string;
+    toAgent: string;
+    message: string;
+  }) {
+    const res = await fetch("/api/memos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: payload.projectId,
+        fromAgent: "Owner",
+        toAgent: payload.toAgent,
+        message: payload.message,
+      }),
+    });
+    if (!res.ok) {
+      setToast({ type: "error", text: "Gagal mengirim pesan ke obrolan tim." });
+      return;
+    }
+    await fetchSnapshot(false);
+  }
+
   const latestMemo: OfficeMemoRecord | null = snapshot?.memos[0] ?? null;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-[#070b14] text-slate-100">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
               <Building2 className="h-5 w-5" />
@@ -426,8 +479,12 @@ export function AgencyWorkspace() {
                 </span>
                 <span className="hidden sm:inline">&bull;</span>
                 <span className="hidden sm:inline text-slate-300">
+                  3 Lantai &bull; {snapshot?.agents.length ?? 19} Karyawan AI
+                </span>
+                <span className="hidden md:inline">&bull;</span>
+                <span className="hidden md:inline text-slate-300">
                   Model:{" "}
-                  {geminiModel === DEFAULT_GEMINI_MODEL
+                  {geminiModel === DEFAULT_MODEL
                     ? "Gemini Hydrogen (3.5 Flash Lite)"
                     : geminiModel}
                 </span>
@@ -473,7 +530,7 @@ export function AgencyWorkspace() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-6">
         {/* Toast Alert */}
         {toast && (
           <div
@@ -555,13 +612,13 @@ export function AgencyWorkspace() {
         <div className="flex rounded-xl border border-slate-800 bg-slate-900 p-1 lg:hidden">
           {[
             { id: "3d", label: "Kantor 3D" },
+            { id: "team", label: "Progres & Tim" },
             { id: "projects", label: "Proyek & QC" },
-            { id: "memos", label: "Agen & Memo" },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setMobileTab(tab.id as "3d" | "projects" | "memos")}
+              onClick={() => setMobileTab(tab.id as "3d" | "projects" | "team")}
               className={`flex-1 rounded-lg py-2 text-xs font-medium transition-colors ${
                 mobileTab === tab.id
                   ? "bg-sky-600 text-white"
@@ -575,7 +632,7 @@ export function AgencyWorkspace() {
 
         {/* Main Split Workspace */}
         <div className="grid gap-5 lg:grid-cols-12">
-          {/* Left Column: 3D Office + Selected Agent + Office Memos */}
+          {/* Left Column: 3-Floor Isometric Office + Activity Bar + Inspector + Progress/Chat/Team */}
           <div
             className={`space-y-4 lg:col-span-7 ${
               mobileTab === "projects" ? "hidden lg:block" : ""
@@ -584,26 +641,28 @@ export function AgencyWorkspace() {
             {/* 3D Viewport Card */}
             <div
               className={`rounded-2xl border border-slate-800 bg-slate-900/90 p-3 ${
-                mobileTab === "memos" ? "hidden lg:block" : ""
+                mobileTab === "team" ? "hidden lg:block" : ""
               }`}
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-100">
-                    Kantor AI 3D (2 Lantai)
+                    Kantor AI 3D Isometrik (3 Lantai)
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    Lantai 2: CEO Orchestrator &bull; Lantai 1: 5 Meja Divisi TikTok
+                    L3: CEO &amp; Game &bull; L2: Studio Suara, Motion, Editing &amp; Lounge
+                    &bull; L1: Riset/SEO/Naskah, QC &amp; Lobby
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { id: "overview", label: "Overview" },
-                      { id: "floor2", label: "Lantai 2: CEO" },
-                      { id: "floor1", label: "Lantai 1: Produksi" },
-                      { id: "qc", label: "QC & Publisher" },
+                      { id: "overview", label: "Isometrik 3L" },
+                      { id: "floor3", label: "L3: CEO & Game" },
+                      { id: "floor2", label: "L2: Studio & Edit" },
+                      { id: "floor1", label: "L1: Riset & QC" },
+                      { id: "qc", label: "Fokus QC" },
                     ] as const
                   ).map((preset) => (
                     <button
@@ -622,142 +681,89 @@ export function AgencyWorkspace() {
                 </div>
               </div>
 
-              <div className="h-[430px] w-full">
+              <div className="h-[480px] w-full">
                 <OfficeScene
                   agents={snapshot?.agents ?? []}
                   latestMemo={latestMemo}
                   selectedAgentId={selectedAgent?.id ?? null}
+                  highlightedActivity={highlightedActivity}
                   onSelectAgent={(agent) => setSelectedAgent(agent)}
                   cameraPreset={cameraPreset}
                 />
               </div>
 
-              {/* Real-Time Agent Strip */}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {(snapshot?.agents ?? []).map((agent) => {
-                  const locked =
-                    agent.id === "tiktok-publisher" &&
-                    agent.role.toLowerCase().includes("terkunci");
-                  const isSel = selectedAgent?.id === agent.id;
+              {/* Bottom Activity Status Bar (Live Counts from Neon Agents) */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/95 px-3 py-2.5">
+                {ACTIVITY_PILLS.map((pill) => {
+                  const count = activityCounts[pill.key] ?? 0;
+                  const active = highlightedActivity === pill.key;
                   return (
                     <button
-                      key={agent.id}
+                      key={pill.key}
                       type="button"
-                      onClick={() => setSelectedAgent(agent)}
-                      className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition-colors ${
-                        isSel
-                          ? "border-sky-500/70 bg-slate-800/90"
-                          : "border-slate-800 bg-slate-950/70 hover:bg-slate-800/60"
+                      onClick={() =>
+                        setHighlightedActivity((prev) =>
+                          prev === pill.key ? "ALL" : pill.key
+                        )
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                        active
+                          ? "border-sky-400 bg-sky-500/20 text-sky-100"
+                          : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800"
                       }`}
                     >
-                      <div className="flex w-full items-center justify-between gap-1">
-                        <span className="text-[10px] font-mono uppercase text-slate-400">
-                          Lantai {agent.floor}
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
-                            locked
-                              ? "bg-rose-500/20 text-rose-300"
-                              : agent.status === "WORKING"
-                                ? "bg-sky-500/20 text-sky-300"
-                                : agent.status === "WAITING_APPROVAL"
-                                  ? "bg-amber-500/20 text-amber-300"
-                                  : agent.status === "DONE"
-                                    ? "bg-emerald-500/20 text-emerald-300"
-                                    : "bg-slate-800 text-slate-400"
-                          }`}
-                        >
-                          {agent.status}
-                        </span>
-                      </div>
-                      <span className="mt-1 text-xs font-semibold text-slate-100">
-                        {agent.name}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {agent.role}
+                      <span
+                        className={`h-2.5 w-2.5 rounded-full ${pill.dotColor}`}
+                      />
+                      <span>{pill.key}</span>
+                      <span className="font-mono font-semibold text-slate-100">
+                        {count}
                       </span>
                     </button>
                   );
                 })}
               </div>
-            </div>
 
-            {/* Selected Agent Prompt + Office Memos */}
-            <div
-              className={`grid gap-4 md:grid-cols-2 ${
-                mobileTab === "3d" ? "hidden lg:grid" : ""
-              }`}
-            >
-              {/* Agent System Prompt Inspector */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-                <div className="flex items-center gap-2 border-b border-slate-800 pb-2.5">
-                  <Bot className="h-4 w-4 text-sky-400" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                    Inspektur Agen 3D
-                  </h3>
-                </div>
-                {selectedAgent ? (
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-slate-100">
+              {/* Selected Employee Spotlight */}
+              {selectedAgent && (
+                <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bot className="h-4 w-4 text-sky-400" />
+                      <span className="text-xs font-semibold text-slate-100">
                         {selectedAgent.name} — {selectedAgent.role}
                       </span>
-                      <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                        Lantai {selectedAgent.floor}
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        Lantai {selectedAgent.floor} &bull; {selectedAgent.room}
                       </span>
                     </div>
-                    <p className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-300">
-                      {selectedAgent.systemPrompt}
-                    </p>
+                    <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                      {selectedAgent.activity} &bull; {selectedAgent.status}
+                    </span>
                   </div>
-                ) : (
-                  <p className="mt-3 text-xs text-slate-400">
-                    Klik meja/karakter 3D untuk melihat instruksi sistem agen.
+                  <p className="mt-1.5 text-xs text-emerald-300">
+                    Sedang sibuk: {selectedAgent.currentTask}
                   </p>
-                )}
-              </div>
-
-              {/* Office Memos Feed */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-amber-400" />
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                      Memo Kantor Real-Time
-                    </h3>
-                  </div>
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {snapshot?.totalMemos ?? 0} log
-                  </span>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                    {selectedAgent.systemPrompt}
+                  </p>
                 </div>
+              )}
+            </div>
 
-                <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
-                  {snapshot && snapshot.memos.length > 0 ? (
-                    snapshot.memos.map((memo) => (
-                      <div
-                        key={memo.id}
-                        className="rounded-xl border border-slate-800 bg-slate-950/80 p-2.5 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                          <span className="font-semibold text-sky-300">
-                            {memo.fromAgent} &rarr; {memo.toAgent}
-                          </span>
-                          <span className="font-mono text-slate-500">
-                            {memo.projectId}
-                          </span>
-                        </div>
-                        <p className="mt-1 leading-relaxed text-slate-300">
-                          {memo.message}
-                        </p>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="py-6 text-center text-xs text-slate-500">
-                      Belum ada memo antar agen. Buat proyek baru untuk memulai.
-                    </p>
-                  )}
-                </div>
-              </div>
+            {/* Progres, Obrolan Tim & Aktivitas 19 Karyawan */}
+            <div className={mobileTab === "3d" ? "hidden lg:block" : ""}>
+              <TeamMonitorPanel
+                agents={snapshot?.agents ?? []}
+                memos={snapshot?.memos ?? []}
+                activeProject={activeProject}
+                busyStage={busyStage}
+                selectedAgentId={selectedAgent?.id ?? null}
+                highlightedActivity={highlightedActivity}
+                onSelectActivity={setHighlightedActivity}
+                onSelectAgent={(agent) => setSelectedAgent(agent)}
+                onSendOwnerChat={handleSendOwnerChat}
+              />
             </div>
           </div>
 
@@ -869,7 +875,7 @@ export function AgencyWorkspace() {
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
                       Klik &ldquo;Proyek Baru&rdquo; untuk mengirim video mentah ke
-                      CEO (Lantai 2).
+                      CEO (Lantai 3).
                     </p>
                   </div>
                 )}

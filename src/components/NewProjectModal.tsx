@@ -192,7 +192,7 @@ export function NewProjectModal({
             </div>
             <div>
               <h2 id="new-project-title" className="text-base font-semibold">
-                Brief Proyek Baru ke CEO (Lantai 2)
+                Brief Proyek Baru ke CEO (Lantai 3)
               </h2>
               <p className="text-xs text-slate-400">
                 Pipeline otomatis berhenti di QC (PENDING_APPROVAL) untuk persetujuan Owner.

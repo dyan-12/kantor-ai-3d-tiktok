@@ -5,6 +5,7 @@ import { getNeonDb, isNeonConfigured } from "./index";
 import { agents, officeMemos, videoProjects } from "./schema";
 import { DEFAULT_AGENTS } from "./seed";
 import type {
+  AgentActivity,
   AgentRecord,
   AgentStatus,
   GeminiAnalysisPayload,
@@ -42,8 +43,22 @@ async function readLocalStore(): Promise<LocalStoreData> {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
+    const existingAgents = Array.isArray(parsed.agents) ? parsed.agents : [];
+    const byId = new Map(existingAgents.map((a) => [a.id, a]));
+    const mergedAgents: AgentRecord[] = DEFAULT_AGENTS.map((def) => {
+      const prev = byId.get(def.id);
+      if (!prev) return { ...def };
+      return {
+        ...def,
+        ...prev,
+        floor: def.floor,
+        room: def.room,
+        activity: prev.activity ?? def.activity,
+        currentTask: prev.currentTask ?? def.currentTask,
+      };
+    });
     return {
-      agents: parsed.agents && parsed.agents.length > 0 ? parsed.agents : structuredClone(DEFAULT_AGENTS),
+      agents: mergedAgents,
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       memos: Array.isArray(parsed.memos) ? parsed.memos : [],
     };
@@ -120,22 +135,42 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
   if (!db) {
     return withLocalLock(async () => {
       const store = await readLocalStore();
-      if (store.agents.length === 0) {
-        store.agents = structuredClone(DEFAULT_AGENTS);
-        await writeLocalStore(store);
-      }
+      await writeLocalStore(store);
       return store.agents;
     });
   }
 
   const existing = await db.select().from(agents);
-  if (existing.length === 0) {
+  const existingMap = new Map(existing.map((a) => [a.id, a]));
+  const missing = DEFAULT_AGENTS.filter((def) => !existingMap.has(def.id));
+
+  if (missing.length > 0) {
     await db
       .insert(agents)
-      .values(DEFAULT_AGENTS)
+      .values(missing)
       .onConflictDoNothing({ target: agents.id });
+
+    // Safely align floor & room layout for existing core agents after 2->3 floor upgrade
+    for (const def of DEFAULT_AGENTS) {
+      const cur = existingMap.get(def.id);
+      if (cur && (cur.floor !== def.floor || cur.room !== def.room)) {
+        await db
+          .update(agents)
+          .set({
+            floor: def.floor,
+            room: def.room,
+            role:
+              def.id === "tiktok-publisher"
+                ? cur.role
+                : def.role,
+          })
+          .where(eq(agents.id, def.id));
+      }
+    }
+
     return db.select().from(agents);
   }
+
   return existing;
 }
 
@@ -145,10 +180,14 @@ export async function listAgents(): Promise<AgentRecord[]> {
   return [...rows].sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
 }
 
-export async function updateAgentStatus(
+export async function updateAgentState(
   agentId: string,
-  status: AgentStatus,
-  roleOverride?: string
+  patch: Partial<{
+    status: AgentStatus;
+    activity: AgentActivity;
+    currentTask: string;
+    role: string;
+  }>
 ): Promise<AgentRecord | null> {
   const db = getNeonDb();
   if (!db) {
@@ -156,16 +195,16 @@ export async function updateAgentStatus(
       const store = await readLocalStore();
       const target = store.agents.find((a) => a.id === agentId);
       if (!target) return null;
-      target.status = status;
-      if (roleOverride) target.role = roleOverride;
+      if (patch.status) target.status = patch.status;
+      if (patch.activity) target.activity = patch.activity;
+      if (patch.currentTask) target.currentTask = patch.currentTask;
+      if (patch.role) target.role = patch.role;
       await writeLocalStore(store);
       return target;
     });
   }
 
   await ensureAgentsSeeded();
-  const patch: Partial<typeof agents.$inferInsert> = { status };
-  if (roleOverride) patch.role = roleOverride;
   const updated = await db
     .update(agents)
     .set(patch)
@@ -174,30 +213,61 @@ export async function updateAgentStatus(
   return updated[0] ?? null;
 }
 
+export async function updateAgentStatus(
+  agentId: string,
+  status: AgentStatus,
+  roleOverride?: string
+): Promise<AgentRecord | null> {
+  return updateAgentState(agentId, {
+    status,
+    ...(roleOverride ? { role: roleOverride } : {}),
+  });
+}
+
+export async function updateManyAgentsState(
+  updates: Array<{
+    id: string;
+    status: AgentStatus;
+    activity: AgentActivity;
+    currentTask: string;
+    role?: string;
+  }>
+): Promise<void> {
+  for (const u of updates) {
+    await updateAgentState(u.id, {
+      status: u.status,
+      activity: u.activity,
+      currentTask: u.currentTask,
+      ...(u.role ? { role: u.role } : {}),
+    });
+  }
+}
+
 export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
   const db = getNeonDb();
   if (!db) {
     return withLocalLock(async () => {
       const store = await readLocalStore();
-      store.agents = store.agents.map((a) => ({
-        ...a,
-        status: "IDLE",
-        role:
-          a.id === "tiktok-publisher"
-            ? "TikTok Publisher [Terkunci]"
-            : a.role,
-      }));
+      store.agents = structuredClone(DEFAULT_AGENTS);
       await writeLocalStore(store);
       return store.agents;
     });
   }
 
   await ensureAgentsSeeded();
-  await db.update(agents).set({ status: "IDLE" });
-  await db
-    .update(agents)
-    .set({ role: "TikTok Publisher [Terkunci]" })
-    .where(eq(agents.id, "tiktok-publisher"));
+  for (const def of DEFAULT_AGENTS) {
+    await db
+      .update(agents)
+      .set({
+        status: def.status,
+        activity: def.activity,
+        currentTask: def.currentTask,
+        role: def.role,
+        floor: def.floor,
+        room: def.room,
+      })
+      .where(eq(agents.id, def.id));
+  }
   return listAgents();
 }
 

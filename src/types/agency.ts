@@ -1,5 +1,14 @@
 export type AgentStatus = "IDLE" | "WORKING" | "WAITING_APPROVAL" | "DONE";
 
+export type AgentActivity =
+  | "Kerja"
+  | "Ngobrol"
+  | "Makan"
+  | "Ngopi"
+  | "Istirahat"
+  | "Main Game"
+  | "Jalan";
+
 export type ProjectStatus =
   | "ANALYZING"
   | "EDITING"
@@ -43,7 +52,10 @@ export interface AgentRecord {
   name: string;
   role: string;
   floor: number;
+  room: string;
   status: AgentStatus;
+  activity: AgentActivity;
+  currentTask: string;
   systemPrompt: string;
 }
 

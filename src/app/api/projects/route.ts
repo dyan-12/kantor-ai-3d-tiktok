@@ -4,7 +4,7 @@ import {
   createProject,
   listProjects,
   resetAllAgentsToIdle,
-  updateAgentStatus,
+  updateManyAgentsState,
 } from "@/db/repository";
 import { resolveGeminiModel } from "@/lib/gemini-service";
 import type { ProjectStatus } from "@/types/agency";
@@ -55,12 +55,33 @@ export async function POST(request: NextRequest) {
     }
 
     await resetAllAgentsToIdle();
-    await updateAgentStatus("ceo-orchestrator", "WORKING");
-    await updateAgentStatus(
-      "tiktok-publisher",
-      "IDLE",
-      "TikTok Publisher [Terkunci]"
-    );
+    await updateManyAgentsState([
+      {
+        id: "ceo-orchestrator",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Menerima brief "${title}" & mendelegasikan ke tim`,
+      },
+      {
+        id: "creative-director",
+        status: "WORKING",
+        activity: "Ngobrol",
+        currentTask: `Menyusun arahan kreatif untuk "${title}"`,
+      },
+      {
+        id: "lobby-admin",
+        status: "DONE",
+        activity: "Kerja",
+        currentTask: `Mencatat brief masuk "${title}" ke sistem kantor`,
+      },
+      {
+        id: "tiktok-publisher",
+        status: "IDLE",
+        activity: "Istirahat",
+        currentTask: "Terminal TERKUNCI — menunggu persetujuan Owner",
+        role: "TikTok Publisher [Terkunci]",
+      },
+    ]);
 
     const project = await createProject({
       title,
@@ -69,7 +90,7 @@ export async function POST(request: NextRequest) {
       geminiAnalysis: {
         targetInstruction,
         modelUsed: resolveGeminiModel(body.model),
-        summary: "Brief diterima CEO (Orchestrator). Menunggu Video Analyst...",
+        summary: "Brief diterima CEO (Orchestrator). Menunggu Tim Riset & Video Analyst...",
         hookIdea: "",
         highlights: [],
         analyzedAt: new Date().toISOString(),
@@ -80,15 +101,15 @@ export async function POST(request: NextRequest) {
     await createMemo({
       projectId: project.id,
       fromAgent: "Owner",
-      toAgent: "CEO (Orchestrator)",
+      toAgent: "Pak Arya (CEO)",
       message: `Brief baru "${title}": ${targetInstruction}`,
     });
 
     await createMemo({
       projectId: project.id,
-      fromAgent: "CEO (Orchestrator)",
-      toAgent: "Video Analyst",
-      message: `Delegasi proyek ${project.id}: Segera analisis video dan cari timestamp highlight terbaik.`,
+      fromAgent: "Pak Arya (CEO)",
+      toAgent: "Dina (Creative Director) & Raka (Analyst)",
+      message: `Delegasi proyek ${project.id}: Segera riset tren, analisis video mentah, dan susun timestamp highlight terbaik.`,
     });
 
     return NextResponse.json({ project }, { status: 201 });

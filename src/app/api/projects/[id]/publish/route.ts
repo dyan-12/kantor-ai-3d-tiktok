@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createMemo,
   getProjectById,
-  updateAgentStatus,
+  updateManyAgentsState,
   updateProject,
 } from "@/db/repository";
 
@@ -32,17 +32,27 @@ export async function POST(
       status: "PUBLISHED",
     });
 
-    await updateAgentStatus(
-      "tiktok-publisher",
-      "DONE",
-      "TikTok Publisher [Terbuka]"
-    );
+    await updateManyAgentsState([
+      {
+        id: "tiktok-publisher",
+        status: "DONE",
+        activity: "Kerja",
+        currentTask: `Selesai rilis ${id} — siap dikunci ulang untuk proyek baru`,
+        role: "TikTok Publisher [Terbuka]",
+      },
+      {
+        id: "ceo-orchestrator",
+        status: "DONE",
+        activity: "Ngopi",
+        currentTask: `Proyek ${id} tuntas dirilis! Mengulas laporan performa`,
+      },
+    ]);
 
     await createMemo({
       projectId: id,
-      fromAgent: "TikTok Publisher",
-      toAgent: "CEO (Orchestrator)",
-      message: `Konten ${id} ("${project.title}") selesai dipaketkan & dirilis ke antrean TikTok dengan caption final yang disetujui Owner.`,
+      fromAgent: "Zeta (TikTok Publisher)",
+      toAgent: "Pak Arya (CEO) & Seluruh Tim",
+      message: `Konten ${id} ("${project.title}") selesai dipaketkan & dirilis ke antrean TikTok dengan caption final yang disetujui Owner!`,
     });
 
     return NextResponse.json({ project: updated });

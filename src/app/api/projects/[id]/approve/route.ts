@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createMemo,
   getProjectById,
-  updateAgentStatus,
+  updateManyAgentsState,
   updateProject,
 } from "@/db/repository";
 
@@ -30,17 +30,26 @@ export async function POST(
       status: "APPROVED",
     });
 
-    await updateAgentStatus("qc-approval-officer", "DONE");
-    await updateAgentStatus(
-      "tiktok-publisher",
-      "WORKING",
-      "TikTok Publisher [Terbuka]"
-    );
+    await updateManyAgentsState([
+      {
+        id: "qc-approval-officer",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `QC disetujui Owner untuk ${id} — membuka kunci Zeta`,
+      },
+      {
+        id: "tiktok-publisher",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Terminal TERBUKA — menyiapkan rilis TikTok untuk ${id}`,
+        role: "TikTok Publisher [Terbuka]",
+      },
+    ]);
 
     await createMemo({
       projectId: id,
       fromAgent: "Owner",
-      toAgent: "TikTok Publisher",
+      toAgent: "Zeta (TikTok Publisher)",
       message: `PERSETUJUAN MANUAL DITERIMA: Kunci TikTok Publisher dibuka untuk ${id}. Jalankan tahapan akhir publikasi.`,
     });
 

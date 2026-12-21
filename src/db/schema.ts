@@ -1,12 +1,22 @@
 import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-import type { AgentStatus, GeminiAnalysisPayload, ProjectStatus } from "@/types/agency";
+import type {
+  AgentActivity,
+  AgentStatus,
+  GeminiAnalysisPayload,
+  ProjectStatus,
+} from "@/types/agency";
 
 export const agents = pgTable("agents", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   role: text("role").notNull(),
   floor: integer("floor").notNull(),
+  room: text("room").notNull().default("Ruang Produksi"),
   status: text("status").$type<AgentStatus>().notNull().default("IDLE"),
+  activity: text("activity").$type<AgentActivity>().notNull().default("Istirahat"),
+  currentTask: text("current_task")
+    .notNull()
+    .default("Siap menerima instruksi proyek baru"),
   systemPrompt: text("system_prompt").notNull(),
 });
 

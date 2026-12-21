@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createMemo,
   getProjectById,
-  updateAgentStatus,
+  updateManyAgentsState,
   updateProject,
 } from "@/db/repository";
 
@@ -32,19 +32,45 @@ export async function POST(
       revisionNotes,
     });
 
-    await updateAgentStatus("qc-approval-officer", "IDLE");
-    await updateAgentStatus("video-editor", "WORKING");
-    await updateAgentStatus(
-      "tiktok-publisher",
-      "IDLE",
-      "TikTok Publisher [Terkunci]"
-    );
+    await updateManyAgentsState([
+      {
+        id: "qc-approval-officer",
+        status: "IDLE",
+        activity: "Ngobrol",
+        currentTask: `Mengirim catatan revisi "${revisionNotes}" ke Lantai 2`,
+      },
+      {
+        id: "video-editor",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Mengerjakan revisi Owner: ${revisionNotes}`,
+      },
+      {
+        id: "video-editor-2",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Menyesuaikan cut timeline sesuai catatan revisi",
+      },
+      {
+        id: "motion-designer-1",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Memperkuat motion hook sesuai revisi Owner",
+      },
+      {
+        id: "tiktok-publisher",
+        status: "IDLE",
+        activity: "Istirahat",
+        currentTask: "Terminal TERKUNCI — menunggu persetujuan Owner",
+        role: "TikTok Publisher [Terkunci]",
+      },
+    ]);
 
     await createMemo({
       projectId: id,
-      fromAgent: "QC & Approval Officer",
-      toAgent: "Video Editor",
-      message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Segera kerjakan ulang lalu kirim kembali ke QC.`,
+      fromAgent: "Sinta (QC & Approval Officer)",
+      toAgent: "Bima (Editor) & Fajar (Motion)",
+      message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Segera kerjakan ulang di Lantai 2 lalu kirim kembali ke QC!`,
     });
 
     return NextResponse.json({ project: updated });
