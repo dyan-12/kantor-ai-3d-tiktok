@@ -72,3 +72,4 @@ ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
   - Inisiasi `ZettBOT.md` dan `prd.md` sesuai standar ZettBOT v4.1.
   - Implementasi lengkap backend Drizzle Neon, API CRUD + pipeline, Kantor 3D 2 lantai, modal Pengaturan API (default Gemini Hydrogen / `gemini-2.5-flash`), modal Proyek Baru (upload/URL/sampel WebM), dan Panel Laporan Pratinjau Siap Upload.
   - Verifikasi `tsc --noEmit`, `npm run lint`, dan `npm run build` sukses bersih tanpa error.
+  - Push ke GitHub (`dyan-12/kantor-ai-3d-tiktok`) serta penambahan GitHub Actions CI (`.github/workflows/ci.yml`).
