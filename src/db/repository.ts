@@ -1,0 +1,537 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { getNeonDb, isNeonConfigured } from "./index";
+import { agents, officeMemos, videoProjects } from "./schema";
+import { DEFAULT_AGENTS } from "./seed";
+import type {
+  AgentRecord,
+  AgentStatus,
+  GeminiAnalysisPayload,
+  OfficeMemoRecord,
+  ProjectStatus,
+  VideoProjectRecord,
+} from "@/types/agency";
+
+interface LocalStoreData {
+  agents: AgentRecord[];
+  projects: VideoProjectRecord[];
+  memos: OfficeMemoRecord[];
+}
+
+let writeLock: Promise<void> = Promise.resolve();
+
+function withLocalLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = writeLock.then(fn, fn);
+  writeLock = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function getLocalDbFilePath(): string {
+  if (process.env.VERCEL) {
+    return path.join("/tmp", ".local-agency-db.json");
+  }
+  return path.join(process.cwd(), ".local-agency-db.json");
+}
+
+async function readLocalStore(): Promise<LocalStoreData> {
+  const filePath = getLocalDbFilePath();
+  try {
+    const raw = await fs.readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
+    return {
+      agents: parsed.agents && parsed.agents.length > 0 ? parsed.agents : structuredClone(DEFAULT_AGENTS),
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      memos: Array.isArray(parsed.memos) ? parsed.memos : [],
+    };
+  } catch {
+    const initial: LocalStoreData = {
+      agents: structuredClone(DEFAULT_AGENTS),
+      projects: [],
+      memos: [],
+    };
+    await writeLocalStore(initial);
+    return initial;
+  }
+}
+
+async function writeLocalStore(data: LocalStoreData): Promise<void> {
+  const filePath = getLocalDbFilePath();
+  await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf8");
+}
+
+function formatMonthKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  return `${y}${m}`;
+}
+
+function nextSequentialCode(prefix: string, existingIds: string[]): string {
+  const ym = formatMonthKey();
+  const base = `${prefix}-${ym}-`;
+  let maxSeq = 0;
+  for (const id of existingIds) {
+    if (id.startsWith(base)) {
+      const suffix = Number.parseInt(id.slice(base.length), 10);
+      if (!Number.isNaN(suffix) && suffix > maxSeq) {
+        maxSeq = suffix;
+      }
+    }
+  }
+  return `${base}${String(maxSeq + 1).padStart(3, "0")}`;
+}
+
+function serializeProject(row: typeof videoProjects.$inferSelect): VideoProjectRecord {
+  return {
+    id: row.id,
+    title: row.title,
+    rawVideoUrl: row.rawVideoUrl,
+    editedVideoUrl: row.editedVideoUrl ?? null,
+    geminiAnalysis: row.geminiAnalysis ?? null,
+    caption: row.caption ?? "",
+    hashtags: row.hashtags ?? "",
+    status: row.status,
+    revisionNotes: row.revisionNotes ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function serializeMemo(row: typeof officeMemos.$inferSelect): OfficeMemoRecord {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    fromAgent: row.fromAgent,
+    toAgent: row.toAgent,
+    message: row.message,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function getStorageMode(): "neon" | "local-dev" {
+  return isNeonConfigured() ? "neon" : "local-dev";
+}
+
+export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      if (store.agents.length === 0) {
+        store.agents = structuredClone(DEFAULT_AGENTS);
+        await writeLocalStore(store);
+      }
+      return store.agents;
+    });
+  }
+
+  const existing = await db.select().from(agents);
+  if (existing.length === 0) {
+    await db
+      .insert(agents)
+      .values(DEFAULT_AGENTS)
+      .onConflictDoNothing({ target: agents.id });
+    return db.select().from(agents);
+  }
+  return existing;
+}
+
+export async function listAgents(): Promise<AgentRecord[]> {
+  const rows = await ensureAgentsSeeded();
+  const order = new Map(DEFAULT_AGENTS.map((a, idx) => [a.id, idx]));
+  return [...rows].sort((a, b) => (order.get(a.id) ?? 99) - (order.get(b.id) ?? 99));
+}
+
+export async function updateAgentStatus(
+  agentId: string,
+  status: AgentStatus,
+  roleOverride?: string
+): Promise<AgentRecord | null> {
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const target = store.agents.find((a) => a.id === agentId);
+      if (!target) return null;
+      target.status = status;
+      if (roleOverride) target.role = roleOverride;
+      await writeLocalStore(store);
+      return target;
+    });
+  }
+
+  await ensureAgentsSeeded();
+  const patch: Partial<typeof agents.$inferInsert> = { status };
+  if (roleOverride) patch.role = roleOverride;
+  const updated = await db
+    .update(agents)
+    .set(patch)
+    .where(eq(agents.id, agentId))
+    .returning();
+  return updated[0] ?? null;
+}
+
+export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      store.agents = store.agents.map((a) => ({
+        ...a,
+        status: "IDLE",
+        role:
+          a.id === "tiktok-publisher"
+            ? "TikTok Publisher [Terkunci]"
+            : a.role,
+      }));
+      await writeLocalStore(store);
+      return store.agents;
+    });
+  }
+
+  await ensureAgentsSeeded();
+  await db.update(agents).set({ status: "IDLE" });
+  await db
+    .update(agents)
+    .set({ role: "TikTok Publisher [Terkunci]" })
+    .where(eq(agents.id, "tiktok-publisher"));
+  return listAgents();
+}
+
+export interface ListProjectsParams {
+  search?: string;
+  status?: ProjectStatus | "ALL";
+  limit?: number;
+  offset?: number;
+}
+
+export async function listProjects(
+  params: ListProjectsParams = {}
+): Promise<{ items: VideoProjectRecord[]; total: number }> {
+  const limit = Math.min(Math.max(params.limit ?? 20, 1), 100);
+  const offset = Math.max(params.offset ?? 0, 0);
+  const search = params.search?.trim() ?? "";
+  const status = params.status && params.status !== "ALL" ? params.status : undefined;
+
+  const db = getNeonDb();
+  if (!db) {
+    const store = await readLocalStore();
+    let filtered = [...store.projects];
+    if (status) {
+      filtered = filtered.filter((p) => p.status === status);
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(
+        (p) =>
+          p.id.toLowerCase().includes(q) ||
+          p.title.toLowerCase().includes(q) ||
+          p.caption.toLowerCase().includes(q)
+      );
+    }
+    filtered.sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    );
+    return {
+      items: filtered.slice(offset, offset + limit),
+      total: filtered.length,
+    };
+  }
+
+  const conditions = [];
+  if (status) {
+    conditions.push(eq(videoProjects.status, status));
+  }
+  if (search) {
+    const pattern = `%${search}%`;
+    conditions.push(
+      or(
+        ilike(videoProjects.id, pattern),
+        ilike(videoProjects.title, pattern),
+        ilike(videoProjects.caption, pattern)
+      )!
+    );
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [rows, countRows] = await Promise.all([
+    db
+      .select()
+      .from(videoProjects)
+      .where(whereClause)
+      .orderBy(desc(videoProjects.updatedAt))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(videoProjects)
+      .where(whereClause),
+  ]);
+
+  return {
+    items: rows.map(serializeProject),
+    total: countRows[0]?.count ?? 0,
+  };
+}
+
+export async function getProjectById(id: string): Promise<VideoProjectRecord | null> {
+  const db = getNeonDb();
+  if (!db) {
+    const store = await readLocalStore();
+    return store.projects.find((p) => p.id === id) ?? null;
+  }
+
+  const rows = await db
+    .select()
+    .from(videoProjects)
+    .where(eq(videoProjects.id, id))
+    .limit(1);
+  return rows[0] ? serializeProject(rows[0]) : null;
+}
+
+export async function createProject(input: {
+  title: string;
+  rawVideoUrl: string;
+  geminiAnalysis?: GeminiAnalysisPayload | null;
+  status?: ProjectStatus;
+}): Promise<VideoProjectRecord> {
+  const now = new Date();
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const id = nextSequentialCode(
+        "VID",
+        store.projects.map((p) => p.id)
+      );
+      const record: VideoProjectRecord = {
+        id,
+        title: input.title,
+        rawVideoUrl: input.rawVideoUrl,
+        editedVideoUrl: null,
+        geminiAnalysis: input.geminiAnalysis ?? null,
+        caption: "",
+        hashtags: "",
+        status: input.status ?? "ANALYZING",
+        revisionNotes: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      };
+      store.projects.unshift(record);
+      await writeLocalStore(store);
+      return record;
+    });
+  }
+
+  const existingIds = await db.select({ id: videoProjects.id }).from(videoProjects);
+  const id = nextSequentialCode(
+    "VID",
+    existingIds.map((r) => r.id)
+  );
+  const inserted = await db
+    .insert(videoProjects)
+    .values({
+      id,
+      title: input.title,
+      rawVideoUrl: input.rawVideoUrl,
+      editedVideoUrl: null,
+      geminiAnalysis: input.geminiAnalysis ?? null,
+      caption: "",
+      hashtags: "",
+      status: input.status ?? "ANALYZING",
+      revisionNotes: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+  return serializeProject(inserted[0]);
+}
+
+export async function updateProject(
+  id: string,
+  patch: Partial<{
+    title: string;
+    rawVideoUrl: string;
+    editedVideoUrl: string | null;
+    geminiAnalysis: GeminiAnalysisPayload | null;
+    caption: string;
+    hashtags: string;
+    status: ProjectStatus;
+    revisionNotes: string | null;
+  }>
+): Promise<VideoProjectRecord | null> {
+  const now = new Date();
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const idx = store.projects.findIndex((p) => p.id === id);
+      if (idx === -1) return null;
+      const updated: VideoProjectRecord = {
+        ...store.projects[idx],
+        ...patch,
+        updatedAt: now.toISOString(),
+      };
+      store.projects[idx] = updated;
+      await writeLocalStore(store);
+      return updated;
+    });
+  }
+
+  const rows = await db
+    .update(videoProjects)
+    .set({
+      ...patch,
+      updatedAt: now,
+    })
+    .where(eq(videoProjects.id, id))
+    .returning();
+  return rows[0] ? serializeProject(rows[0]) : null;
+}
+
+export async function deleteProject(id: string): Promise<boolean> {
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const before = store.projects.length;
+      store.projects = store.projects.filter((p) => p.id !== id);
+      store.memos = store.memos.filter((m) => m.projectId !== id);
+      if (store.projects.length === before) return false;
+      await writeLocalStore(store);
+      return true;
+    });
+  }
+
+  const deleted = await db
+    .delete(videoProjects)
+    .where(eq(videoProjects.id, id))
+    .returning({ id: videoProjects.id });
+  return deleted.length > 0;
+}
+
+export interface ListMemosParams {
+  projectId?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export async function listMemos(
+  params: ListMemosParams = {}
+): Promise<{ items: OfficeMemoRecord[]; total: number }> {
+  const limit = Math.min(Math.max(params.limit ?? 30, 1), 100);
+  const offset = Math.max(params.offset ?? 0, 0);
+  const search = params.search?.trim() ?? "";
+
+  const db = getNeonDb();
+  if (!db) {
+    const store = await readLocalStore();
+    let filtered = [...store.memos];
+    if (params.projectId) {
+      filtered = filtered.filter((m) => m.projectId === params.projectId);
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(
+        (m) =>
+          m.message.toLowerCase().includes(q) ||
+          m.fromAgent.toLowerCase().includes(q) ||
+          m.toAgent.toLowerCase().includes(q)
+      );
+    }
+    filtered.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    return {
+      items: filtered.slice(offset, offset + limit),
+      total: filtered.length,
+    };
+  }
+
+  const conditions = [];
+  if (params.projectId) {
+    conditions.push(eq(officeMemos.projectId, params.projectId));
+  }
+  if (search) {
+    const pattern = `%${search}%`;
+    conditions.push(
+      or(
+        ilike(officeMemos.message, pattern),
+        ilike(officeMemos.fromAgent, pattern),
+        ilike(officeMemos.toAgent, pattern)
+      )!
+    );
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [rows, countRows] = await Promise.all([
+    db
+      .select()
+      .from(officeMemos)
+      .where(whereClause)
+      .orderBy(desc(officeMemos.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(officeMemos)
+      .where(whereClause),
+  ]);
+
+  return {
+    items: rows.map(serializeMemo),
+    total: countRows[0]?.count ?? 0,
+  };
+}
+
+export async function createMemo(input: {
+  projectId: string;
+  fromAgent: string;
+  toAgent: string;
+  message: string;
+}): Promise<OfficeMemoRecord> {
+  const now = new Date();
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const id = nextSequentialCode(
+        "MEMO",
+        store.memos.map((m) => m.id)
+      );
+      const record: OfficeMemoRecord = {
+        id,
+        projectId: input.projectId,
+        fromAgent: input.fromAgent,
+        toAgent: input.toAgent,
+        message: input.message,
+        createdAt: now.toISOString(),
+      };
+      store.memos.unshift(record);
+      await writeLocalStore(store);
+      return record;
+    });
+  }
+
+  const existingIds = await db.select({ id: officeMemos.id }).from(officeMemos);
+  const id = nextSequentialCode(
+    "MEMO",
+    existingIds.map((r) => r.id)
+  );
+  const inserted = await db
+    .insert(officeMemos)
+    .values({
+      id,
+      projectId: input.projectId,
+      fromAgent: input.fromAgent,
+      toAgent: input.toAgent,
+      message: input.message,
+      createdAt: now,
+    })
+    .returning();
+  return serializeMemo(inserted[0]);
+}

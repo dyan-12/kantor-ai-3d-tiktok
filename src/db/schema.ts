@@ -1,0 +1,36 @@
+import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { AgentStatus, GeminiAnalysisPayload, ProjectStatus } from "@/types/agency";
+
+export const agents = pgTable("agents", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  role: text("role").notNull(),
+  floor: integer("floor").notNull(),
+  status: text("status").$type<AgentStatus>().notNull().default("IDLE"),
+  systemPrompt: text("system_prompt").notNull(),
+});
+
+export const videoProjects = pgTable("video_projects", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  rawVideoUrl: text("raw_video_url").notNull(),
+  editedVideoUrl: text("edited_video_url"),
+  geminiAnalysis: jsonb("gemini_analysis").$type<GeminiAnalysisPayload | null>(),
+  caption: text("caption").notNull().default(""),
+  hashtags: text("hashtags").notNull().default(""),
+  status: text("status").$type<ProjectStatus>().notNull().default("ANALYZING"),
+  revisionNotes: text("revision_notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const officeMemos = pgTable("office_memos", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id")
+    .notNull()
+    .references(() => videoProjects.id, { onDelete: "cascade" }),
+  fromAgent: text("from_agent").notNull(),
+  toAgent: text("to_agent").notNull(),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});

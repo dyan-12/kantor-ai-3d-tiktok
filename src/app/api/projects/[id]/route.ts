@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  deleteProject,
+  getProjectById,
+  updateProject,
+} from "@/db/repository";
+
+export async function GET(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const project = await getProjectById(id);
+    if (!project) {
+      return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
+    }
+    return NextResponse.json({ project });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Gagal mengambil detail proyek.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const body = (await request.json()) as {
+      title?: string;
+      caption?: string;
+      hashtags?: string;
+    };
+
+    const existing = await getProjectById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
+    }
+
+    const patch: Partial<{ title: string; caption: string; hashtags: string }> = {};
+    if (typeof body.title === "string" && body.title.trim()) {
+      patch.title = body.title.trim();
+    }
+    if (typeof body.caption === "string") {
+      patch.caption = body.caption;
+    }
+    if (typeof body.hashtags === "string") {
+      patch.hashtags = body.hashtags;
+    }
+
+    const updated = await updateProject(id, patch);
+    return NextResponse.json({ project: updated });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Gagal memperbarui proyek.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const ok = await deleteProject(id);
+    if (!ok) {
+      return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
+    }
+    return NextResponse.json({ deleted: true, id });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Gagal menghapus proyek.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

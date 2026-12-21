@@ -1,36 +1,65 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kantor AI 3D — Agensi Konten TikTok (Human-in-the-Loop)
 
-## Getting Started
+Aplikasi web interaktif berbasis **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Three.js (`@react-three/fiber` & `@react-three/drei`)**, **Google Gemini SDK (`@google/genai`)**, dan **PostgreSQL Neon (`drizzle-orm`)** dengan aturan mutlak **Human-in-the-Loop**: video **tidak pernah** dipublikasikan ke TikTok tanpa persetujuan manual dari Owner.
 
-First, run the development server:
+## Fitur Utama
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Kantor 3D Interaktif 2 Lantai**:
+  - **Lantai 2**: Ruang *CEO (Orchestrator)* yang mengawasi lantai produksi.
+  - **Lantai 1**: 5 Meja Divisi TikTok (*Video Analyst*, *Script & Copywriter*, *Video Editor*, *QC & Approval Officer*, dan *TikTok Publisher [Terkunci]*).
+  - Status karakter 3D (`IDLE`, `WORKING`, `WAITING_APPROVAL`, `DONE`) disinkronkan secara real-time dengan tabel `agents` di PostgreSQL Neon.
+- **Alur Kerja Multi-Agen & Panel Persetujuan Owner**:
+  1. Owner mengunggah video atau memasukkan URL video beserta target instruksi ke CEO.
+  2. *Video Analyst* memindai video dengan Gemini Multimodal API dan menyimpan JSON timestamp highlight.
+  3. *Script & Copywriter* menyusun hook, caption, dan hashtag TikTok.
+  4. *Video Editor* menyiapkan paket instruksi pemotongan FFmpeg 9:16 (dan mengeksekusi FFmpeg lokal jika tersedia di mode dev).
+  5. *QC & Approval Officer* menghentikan pipeline di status `PENDING_APPROVAL` dan menampilkan panel **"Laporan Pratinjau Siap Upload"** (`<video controls>`, editor Caption/Hashtag real-time ke Neon, tombol **"Setujui & Buka Kunci Publisher"**, serta tombol **"Minta Revisi"**).
+- **Modal Pengaturan API**: Mengatur `GEMINI_API_KEY` dan model (default: *Gemini Hydrogen / `gemini-2.5-flash`*) langsung dari antarmuka.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 1. Persiapan Lokal & Migrasi Database Neon
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Salin file environment:**
+   ```bash
+   cp .env.example .env.local
+   ```
+   Isi `DATABASE_URL` dengan connection string PostgreSQL dari dashboard [Neon](https://neon.tech).
 
-## Learn More
+2. **Install dependensi:**
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+3. **Migrasi Skema Database ke Neon (Drizzle ORM):**
+   ```bash
+   npx drizzle-kit push
+   ```
+   Perintah ini akan membuat tabel `agents`, `video_projects`, dan `office_memos` di database Neon Anda. Saat aplikasi dijalankan pertama kali, 6 agen kantor otomatis ter-seed secara idempoten.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. **Jalankan mode pengembangan:**
+   ```bash
+   npm run dev
+   ```
+   Buka `http://localhost:3000`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 2. Langkah Deploy ke GitHub & Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. **Push repositori ke GitHub:**
+   ```bash
+   git add .
+   git commit -m "feat: kantor ai 3d agensi konten tiktok"
+   git branch -M main
+   git remote add origin https://github.com/USERNAME/kantor-ai-3d-tiktok.git
+   git push -u origin main
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+2. **Deploy ke Vercel:**
+   - Buka [Vercel Dashboard](https://vercel.com/new) dan pilih **Import Git Repository** dari GitHub.
+   - Tambahkan **Environment Variables** berikut di pengaturan proyek Vercel:
+     - `DATABASE_URL` — Connection string PostgreSQL Neon Anda.
+     - `GEMINI_API_KEY` — (Opsional) API Key default Google Gemini. Owner juga tetap bisa mengisi API Key lewat modal **Pengaturan API** di UI.
+     - `BLOB_READ_WRITE_TOKEN` — (Opsional, aktifkan Vercel Blob Storage di tab *Storage* agar upload file video langsung berjalan di produksi).
+   - Klik **Deploy**. Vercel akan menjalankan `npm run build` dan menerbitkan aplikasi Anda.
