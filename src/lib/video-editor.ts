@@ -20,29 +20,34 @@ export async function runVideoEditorStep(params: {
   rawVideoUrl: string;
   analysis: GeminiAnalysisPayload | null;
   revisionNotes?: string | null;
-}): Promise<{ editedVideoUrl: string; ffmpegPlan: FfmpegCutPlan }> {
+}): Promise<{ editedVideoUrl: string | null; ffmpegPlan: FfmpegCutPlan }> {
   const sortedHighlights = [...(params.analysis?.highlights ?? [])].sort(
     (a, b) => b.score - a.score
   );
   const top = sortedHighlights[0] ?? {
     startSeconds: 0,
-    endSeconds: 15,
+    endSeconds: params.analysis?.targetDurationSeconds ?? 45,
     start: "00:00",
-    end: "00:15",
+    end: "00:45",
     label: "Main Clip",
     score: 90,
     reason: "Default clip",
   };
 
+  const targetDur =
+    params.analysis?.fullScript?.durationSeconds ??
+    params.analysis?.targetDurationSeconds ??
+    Math.max(5, Math.ceil(top.endSeconds - top.startSeconds));
   const startSec = Math.max(0, Math.floor(top.startSeconds));
-  const rawDuration = Math.max(3, Math.ceil(top.endSeconds - startSec));
-  const durationSec = Math.min(rawDuration, 60);
+  const durationSec = Math.min(Math.max(5, targetDur), 180);
 
   const safeOutName = `edited-${params.projectId.toLowerCase()}.mp4`;
-  const command = `ffmpeg -y -ss ${startSec} -t ${durationSec} -i "${params.rawVideoUrl}" -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" -c:v libx264 -preset fast -c:a aac ${safeOutName}`;
+  const sourceLabel = params.rawVideoUrl || `ai-render-${params.projectId.toLowerCase()}.mp4`;
+  const command = `ffmpeg -y -ss ${startSec} -t ${durationSec} -i "${sourceLabel}" -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" -c:v libx264 -preset fast -c:a aac ${safeOutName}`;
 
   const canRunLocalFfmpeg =
     !process.env.VERCEL &&
+    Boolean(params.rawVideoUrl) &&
     params.rawVideoUrl.startsWith("/uploads/") &&
     (await isFfmpegAvailable());
 
@@ -95,21 +100,23 @@ export async function runVideoEditorStep(params: {
         },
       };
     } catch {
-      // Fallback safely to virtual edit manifest when local FFmpeg transcode fails.
+      // Fallback cleanly
     }
   }
 
   return {
-    editedVideoUrl: params.rawVideoUrl,
+    editedVideoUrl: params.rawVideoUrl || null,
     ffmpegPlan: {
       command,
-      outputFormat: "MP4 (H.264 / AAC) — Paket Instruksi Render",
+      outputFormat: "MP4 (H.264 / AAC) — Paket Produksi Audio, Motion & FFmpeg",
       aspectRatio: "9:16 (1080x1920)",
       durationSeconds: durationSec,
       executedLocally: false,
       engineNote: params.revisionNotes
-        ? `Paket FFmpeg diperbarui sesuai revisi Owner ("${params.revisionNotes}"). Pratinjau menggunakan sumber klip asli.`
-        : "Paket instruksi pemotongan FFmpeg disiapkan (FFmpeg CLI tidak terpasang di host / mode serverless); pratinjau memutar sumber video.",
+        ? `Paket produksi & FFmpeg diperbarui sesuai revisi Owner ("${params.revisionNotes}").`
+        : params.rawVideoUrl
+          ? "Paket pemotongan FFmpeg 9:16 disiapkan; pratinjau memutar sumber video."
+          : "Paket produksi dari naskah AI (Audio VO + Motion + FFmpeg) disiapkan; pratinjau menampilkan Storyboard Adegan & Naskah.",
     },
   };
 }

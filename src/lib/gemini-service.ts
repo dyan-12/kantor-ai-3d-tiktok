@@ -6,7 +6,13 @@ import {
   GEMINI_MODEL_OPTIONS,
   resolveGeminiModel,
 } from "@/lib/gemini-models";
-import type { GeminiAnalysisPayload, HighlightSegment } from "@/types/agency";
+import type {
+  ContentIdeaOption,
+  FullScriptPlan,
+  GeminiAnalysisPayload,
+  HighlightSegment,
+  ScriptSceneItem,
+} from "@/types/agency";
 
 export { DEFAULT_GEMINI_MODEL, GEMINI_MODEL_OPTIONS, resolveGeminiModel };
 
@@ -15,6 +21,20 @@ export function resolveGeminiApiKey(headerKey?: string | null): string | null {
   if (fromHeader) return fromHeader;
   const fromEnv = process.env.GEMINI_API_KEY?.trim();
   return fromEnv || null;
+}
+
+export function parseDurationFromInstruction(instruction: string): number {
+  const match = instruction.match(/(\d{1,3})\s*(detik|s|sec|second|seconds)/i);
+  if (match) {
+    const val = Number.parseInt(match[1], 10);
+    if (!Number.isNaN(val) && val >= 10 && val <= 180) return val;
+  }
+  const minMatch = instruction.match(/(\d{1,2})\s*(menit|min|minute)/i);
+  if (minMatch) {
+    const mins = Number.parseInt(minMatch[1], 10);
+    if (!Number.isNaN(mins) && mins >= 1 && mins <= 3) return mins * 60;
+  }
+  return 45;
 }
 
 function guessMimeType(urlOrPath: string): string {
@@ -28,6 +48,7 @@ function guessMimeType(urlOrPath: string): string {
 async function tryLoadVideoInlineBase64(
   rawVideoUrl: string
 ): Promise<{ data: string; mimeType: string } | null> {
+  if (!rawVideoUrl) return null;
   const MAX_INLINE_BYTES = 14 * 1024 * 1024;
   try {
     if (rawVideoUrl.startsWith("/uploads/")) {
@@ -56,7 +77,9 @@ async function tryLoadVideoInlineBase64(
         if (arr.byteLength === 0 || arr.byteLength > MAX_INLINE_BYTES) return null;
         return {
           data: Buffer.from(arr).toString("base64"),
-          mimeType: res.headers.get("content-type")?.split(";")[0] || guessMimeType(rawVideoUrl),
+          mimeType:
+            res.headers.get("content-type")?.split(";")[0] ||
+            guessMimeType(rawVideoUrl),
         };
       } finally {
         clearTimeout(timer);
@@ -68,51 +91,100 @@ async function tryLoadVideoInlineBase64(
   return null;
 }
 
+function buildFallbackIdeas(
+  title: string,
+  instruction: string,
+  durationSec: number
+): ContentIdeaOption[] {
+  return [
+    {
+      id: "IDEA-1",
+      title: `Rahasia Hemat Waktu: ${title}`,
+      angle: "Problem-Solution Cepat (Listicle 3 Poin)",
+      hook: `Stop lakukan ini manual! Ini cara paling cepat soal ${title.toLowerCase()} dalam ${durationSec} detik.`,
+      estimatedDurationSec: durationSec,
+      qcScore: 95,
+      qcVerdict: "Lolos QC — Retensi Tinggi & Jelas",
+    },
+    {
+      id: "IDEA-2",
+      title: `Eksperimen Nyata: Sebelum vs Sesudah`,
+      angle: "Before-After Demo Langsung",
+      hook: `Banyak yang belum tahu trik ini: lihat bedanya sebelum dan sesudah pakai metode di video ini!`,
+      estimatedDurationSec: durationSec,
+      qcScore: 91,
+      qcVerdict: "Lolos QC — Kuat di 3 Detik Awal",
+    },
+    {
+      id: "IDEA-3",
+      title: `Kesalahan Umum yang Bikin Gagal (${title})`,
+      angle: "Myth-Busting / Edukasi Singkat",
+      hook: `3 kesalahan fatal saat mencoba ${instruction.slice(0, 48)} — nomor 2 sering banget kejadian!`,
+      estimatedDurationSec: durationSec,
+      qcScore: 88,
+      qcVerdict: "Lolos QC — Memancing Komentar",
+    },
+  ];
+}
+
 function buildFallbackAnalysis(params: {
   title: string;
   rawVideoUrl: string;
   targetInstruction: string;
+  targetDurationSeconds: number;
   modelUsed: string;
   note?: string;
 }): GeminiAnalysisPayload {
+  const dur = params.targetDurationSeconds;
+  const part1 = Math.max(3, Math.round(dur * 0.12));
+  const part2 = Math.max(part1 + 5, Math.round(dur * 0.72));
+
   const baseHighlights: HighlightSegment[] = [
     {
       start: "00:00",
-      end: "00:03",
+      end: `00:${String(part1).padStart(2, "0")}`,
       startSeconds: 0,
-      endSeconds: 3,
+      endSeconds: part1,
       label: "Hook Visual Pembuka",
       score: 95,
-      reason: "3 detik krusial pertama untuk menahan scroll audiens TikTok.",
+      reason: "3-5 detik awal menahan scroll audiens TikTok.",
     },
     {
-      start: "00:03",
-      end: "00:12",
-      startSeconds: 3,
-      endSeconds: 12,
+      start: `00:${String(part1).padStart(2, "0")}`,
+      end: `00:${String(part2).padStart(2, "0")}`,
+      startSeconds: part1,
+      endSeconds: part2,
       label: "Inti Value & Demo",
-      score: 91,
-      reason: `Menjawab target instruksi: ${params.targetInstruction.slice(0, 70)}`,
+      score: 92,
+      reason: `Menjawab instruksi target (${dur}s): ${params.targetInstruction.slice(0, 70)}`,
     },
     {
-      start: "00:12",
-      end: "00:20",
-      startSeconds: 12,
-      endSeconds: 20,
+      start: `00:${String(part2).padStart(2, "0")}`,
+      end: `00:${String(dur).padStart(2, "0")}`,
+      startSeconds: part2,
+      endSeconds: dur,
       label: "Punchline & Call-To-Action",
-      score: 88,
-      reason: "Mendorong komentar, save, dan share di akhir klip.",
+      score: 89,
+      reason: "Mendorong save, share, dan komentar.",
     },
   ];
 
+  const ideaOptions = buildFallbackIdeas(
+    params.title,
+    params.targetInstruction,
+    dur
+  );
+
   return {
     targetInstruction: params.targetInstruction,
+    targetDurationSeconds: dur,
     modelUsed: params.modelUsed,
     summary:
       params.note ??
-      `Analisis terstruktur lokal untuk "${params.title}". Klip direkomendasikan dipotong vertikal 9:16 dengan pacing cepat pada 3 detik awal.`,
-    hookIdea: `Jangan skip! Ini cara tercepat ${params.title.toLowerCase()} biar langsung masuk FYP.`,
+      `Riset selesai untuk "${params.title}" (target ${dur} detik). Disiapkan 3 opsi ide lolos QC untuk dipilih Owner.`,
+    hookIdea: ideaOptions[0].hook,
     highlights: baseHighlights,
+    ideaOptions,
     analyzedAt: new Date().toISOString(),
     mode: "local-fallback",
   };
@@ -122,19 +194,24 @@ export async function analyzeVideoWithGemini(params: {
   title: string;
   rawVideoUrl: string;
   targetInstruction: string;
+  targetDurationSeconds?: number;
   apiKey: string | null;
   model?: string | null;
 }): Promise<{ analysis: GeminiAnalysisPayload; warning?: string }> {
   const modelUsed = resolveGeminiModel(params.model);
+  const durationSec =
+    params.targetDurationSeconds ??
+    parseDurationFromInstruction(params.targetInstruction);
 
   if (!params.apiKey) {
     return {
       analysis: buildFallbackAnalysis({
         ...params,
+        targetDurationSeconds: durationSec,
         modelUsed,
-        note: "Mode Simulasi Lokal: GEMINI_API_KEY belum diisi di Pengaturan API. Masukkan API Key untuk analisis Gemini Multimodal live.",
+        note: `Riset & 3 pilihan ide siap (durasi ${durationSec} detik). GEMINI_API_KEY belum diisi — memakai mode lokal.`,
       }),
-      warning: "GEMINI_API_KEY kosong — menggunakan hasil analisis terstruktur lokal.",
+      warning: "GEMINI_API_KEY kosong — memakai riset terstruktur lokal.",
     };
   }
 
@@ -143,13 +220,15 @@ export async function analyzeVideoWithGemini(params: {
     const videoInline = await tryLoadVideoInlineBase64(params.rawVideoUrl);
 
     const promptText = [
-      `Anda adalah Video Analyst profesional untuk agensi konten TikTok.`,
+      `Anda adalah Lead Video Analyst & Tim Riset Konten TikTok.`,
       `Judul Proyek: ${params.title}`,
-      `Sumber Video: ${params.rawVideoUrl}`,
-      `Instruksi Target Owner: ${params.targetInstruction}`,
-      videoInline
-        ? `Tonton video terlampir secara menyeluruh dan identifikasi 3 segmen timestamp highlight terbaik berdurasi pendek untuk TikTok.`
-        : `Video tidak dapat diunduh sebagai inline binary (<14MB). Berdasarkan judul, URL, dan instruksi target Owner, susun estimasi 3 segmen timestamp highlight terbaik untuk klip TikTok berdurasi 15-30 detik.`,
+      params.rawVideoUrl ? `Sumber Video: ${params.rawVideoUrl}` : `Mode Perintah Teks (tanpa video mentah, susun konsep produksi penuh).`,
+      `Perintah Target Owner: ${params.targetInstruction}`,
+      `Target Durasi: ${durationSec} detik.`,
+      `Tugas Anda:`,
+      `1. Ringkas strategi video berdurasi ${durationSec} detik.`,
+      `2. Buat tepat 3 opsi ide konten TikTok yang lolos QC (skor 85-98) agar Owner bisa memilih salah satunya.`,
+      `3. Buat 3 segmen timeline highlight berjumlah total ${durationSec} detik.`,
       `Kembalikan JSON valid berbahasa Indonesia.`,
     ].join("\n");
 
@@ -178,6 +257,30 @@ export async function analyzeVideoWithGemini(params: {
           properties: {
             summary: { type: Type.STRING },
             hookIdea: { type: Type.STRING },
+            ideaOptions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  title: { type: Type.STRING },
+                  angle: { type: Type.STRING },
+                  hook: { type: Type.STRING },
+                  estimatedDurationSec: { type: Type.NUMBER },
+                  qcScore: { type: Type.NUMBER },
+                  qcVerdict: { type: Type.STRING },
+                },
+                required: [
+                  "id",
+                  "title",
+                  "angle",
+                  "hook",
+                  "estimatedDurationSec",
+                  "qcScore",
+                  "qcVerdict",
+                ],
+              },
+            },
             highlights: {
               type: Type.ARRAY,
               items: {
@@ -203,42 +306,62 @@ export async function analyzeVideoWithGemini(params: {
               },
             },
           },
-          required: ["summary", "hookIdea", "highlights"],
+          required: ["summary", "hookIdea", "ideaOptions", "highlights"],
         },
       },
     });
 
-    const rawText = response.text;
-    if (!rawText) {
-      throw new Error("Respons kosong dari Gemini API.");
-    }
-
-    const parsed = JSON.parse(rawText) as {
-      summary: string;
-      hookIdea: string;
-      highlights: HighlightSegment[];
+    const parsed = JSON.parse(response.text || "{}") as {
+      summary?: string;
+      hookIdea?: string;
+      ideaOptions?: ContentIdeaOption[];
+      highlights?: HighlightSegment[];
     };
+
+    const sanitizedIdeas =
+      Array.isArray(parsed.ideaOptions) && parsed.ideaOptions.length > 0
+        ? parsed.ideaOptions.slice(0, 3).map((idea, idx) => ({
+            id: idea.id || `IDEA-${idx + 1}`,
+            title: String(idea.title || `Opsi Ide ${idx + 1}`),
+            angle: String(idea.angle || "Edukasi & Demo"),
+            hook: String(idea.hook || "Tonton sampai selesai!"),
+            estimatedDurationSec: Math.max(
+              15,
+              Number(idea.estimatedDurationSec) || durationSec
+            ),
+            qcScore: Math.min(99, Math.max(80, Number(idea.qcScore) || 90)),
+            qcVerdict: String(idea.qcVerdict || "Lolos QC — Siap Dipilih Owner"),
+          }))
+        : buildFallbackIdeas(params.title, params.targetInstruction, durationSec);
+
+    const fallback = buildFallbackAnalysis({
+      ...params,
+      targetDurationSeconds: durationSec,
+      modelUsed,
+    });
 
     const sanitizedHighlights =
       Array.isArray(parsed.highlights) && parsed.highlights.length > 0
         ? parsed.highlights.map((h) => ({
             start: String(h.start || "00:00"),
-            end: String(h.end || "00:05"),
+            end: String(h.end || "00:15"),
             startSeconds: Math.max(0, Number(h.startSeconds) || 0),
-            endSeconds: Math.max(1, Number(h.endSeconds) || 5),
+            endSeconds: Math.max(1, Number(h.endSeconds) || durationSec),
             label: String(h.label || "Highlight"),
-            score: Math.min(100, Math.max(1, Number(h.score) || 85)),
+            score: Math.min(100, Math.max(1, Number(h.score) || 88)),
             reason: String(h.reason || "Momen menarik untuk TikTok."),
           }))
-        : buildFallbackAnalysis({ ...params, modelUsed }).highlights;
+        : fallback.highlights;
 
     return {
       analysis: {
         targetInstruction: params.targetInstruction,
+        targetDurationSeconds: durationSec,
         modelUsed,
-        summary: String(parsed.summary || "Analisis Gemini selesai."),
-        hookIdea: String(parsed.hookIdea || "Tonton sampai selesai!"),
+        summary: String(parsed.summary || fallback.summary),
+        hookIdea: String(parsed.hookIdea || sanitizedIdeas[0].hook),
         highlights: sanitizedHighlights,
+        ideaOptions: sanitizedIdeas,
         analyzedAt: new Date().toISOString(),
         mode: "gemini-api",
       },
@@ -248,6 +371,7 @@ export async function analyzeVideoWithGemini(params: {
     return {
       analysis: buildFallbackAnalysis({
         ...params,
+        targetDurationSeconds: durationSec,
         modelUsed,
         note: `Fallback lokal aktif karena kendala Gemini API: ${msg}`,
       }),
@@ -256,19 +380,72 @@ export async function analyzeVideoWithGemini(params: {
   }
 }
 
-export async function generateTikTokCopyWithGemini(params: {
+export async function generateFullScriptWithGemini(params: {
   title: string;
   analysis: GeminiAnalysisPayload;
+  selectedIdea: ContentIdeaOption;
   revisionNotes?: string | null;
   apiKey: string | null;
   model?: string | null;
-}): Promise<{ caption: string; hashtags: string; mode: "gemini-api" | "local-fallback" }> {
+}): Promise<{
+  fullScript: FullScriptPlan;
+  caption: string;
+  hashtags: string;
+  mode: "gemini-api" | "local-fallback";
+}> {
   const modelUsed = resolveGeminiModel(params.model);
-  const fallbackCaption = `${params.analysis.hookIdea}\n\n${params.analysis.summary}\nSimak highlight di ${params.analysis.highlights[0]?.start ?? "00:00"} — tulis pendapatmu di komentar!`;
-  const fallbackHashtags = "#TikTokIndonesia #FYP #KontenKreator #ViralVideo #TipsHarian";
+  const dur =
+    params.selectedIdea.estimatedDurationSec ||
+    params.analysis.targetDurationSeconds ||
+    45;
+
+  const t1 = Math.max(3, Math.round(dur * 0.12));
+  const t2 = Math.max(t1 + 6, Math.round(dur * 0.45));
+  const t3 = Math.max(t2 + 6, Math.round(dur * 0.82));
+
+  const fallbackScenes: ScriptSceneItem[] = [
+    {
+      timeRange: `00:00 - 00:${String(t1).padStart(2, "0")}`,
+      visual: "Close-up wajah/layar dengan teks besar muncul cepat",
+      voiceOver: params.selectedIdea.hook,
+      motionText: "HOOK: STOP SCROLL!",
+    },
+    {
+      timeRange: `00:${String(t1).padStart(2, "0")} - 00:${String(t2).padStart(2, "0")}`,
+      visual: "Screen recording / demo inti poin 1 & 2 dengan zoom dinamis",
+      voiceOver: `Pertama, pahami inti dari ${params.selectedIdea.title} agar hasilnya langsung terasa.`,
+      motionText: "LANGKAH 1 & 2",
+    },
+    {
+      timeRange: `00:${String(t2).padStart(2, "0")} - 00:${String(t3).padStart(2, "0")}`,
+      visual: "Tampilkan contoh hasil nyata & perbandingan cepat",
+      voiceOver: `Lihat perbedaannya setelah diterapkan — jauh lebih rapi, cepat, dan siap dipakai harian.`,
+      motionText: "HASIL NYATA",
+    },
+    {
+      timeRange: `00:${String(t3).padStart(2, "0")} - 00:${String(dur).padStart(2, "0")}`,
+      visual: "Arahkan ke kolom komentar & tombol Save",
+      voiceOver: "Save video ini biar nggak lupa, dan tulis mau dibahas topik apa lagi di komentar!",
+      motionText: "SAVE & KOMENTAR!",
+    },
+  ];
+
+  const fallbackScript: FullScriptPlan = {
+    ideaId: params.selectedIdea.id,
+    ideaTitle: params.selectedIdea.title,
+    hook: params.selectedIdea.hook,
+    scenes: fallbackScenes,
+    cta: "Save video ini & tulis komentar kalau mau part 2!",
+    durationSeconds: dur,
+  };
+
+  const fallbackCaption = `${params.selectedIdea.hook}\n\n${params.selectedIdea.title} — versi ringkas ${dur} detik. Save biar gampang dicoba ulang!`;
+  const fallbackHashtags =
+    "#TikTokIndonesia #ToolsAI #TipsProduktivitas #FYP #BelajarAI";
 
   if (!params.apiKey) {
     return {
+      fullScript: fallbackScript,
       caption: fallbackCaption,
       hashtags: fallbackHashtags,
       mode: "local-fallback",
@@ -278,13 +455,16 @@ export async function generateTikTokCopyWithGemini(params: {
   try {
     const ai = new GoogleGenAI({ apiKey: params.apiKey });
     const prompt = [
-      "Anda adalah Script & Copywriter TikTok.",
-      `Judul: ${params.title}`,
-      `Target Instruksi: ${params.analysis.targetInstruction}`,
-      `Ide Hook: ${params.analysis.hookIdea}`,
-      `Ringkasan Video: ${params.analysis.summary}`,
-      params.revisionNotes ? `Catatan Revisi Owner: ${params.revisionNotes}` : "",
-      "Buat caption TikTok yang natural, singkat, memancing interaksi komentar, dan 5 hashtag relevan.",
+      "Anda adalah Tim SEO & Penulis Naskah TikTok profesional.",
+      `Judul Proyek: ${params.title}`,
+      `Perintah Target: ${params.analysis.targetInstruction}`,
+      `Ide Terpilih Owner: ${params.selectedIdea.title} (${params.selectedIdea.angle})`,
+      `Hook Awal: ${params.selectedIdea.hook}`,
+      `Target Durasi Video: ${dur} detik.`,
+      params.revisionNotes
+        ? `Catatan Revisi Naskah Owner: ${params.revisionNotes}`
+        : "",
+      "Susun naskah lengkap dibagi menjadi 4 segmen adegan berurutan (timeRange, visual, voiceOver, motionText), CTA penutup, caption TikTok, dan 5 hashtag SEO relevan berbahasa Indonesia.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -297,29 +477,93 @@ export async function generateTikTokCopyWithGemini(params: {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            hook: { type: Type.STRING },
+            cta: { type: Type.STRING },
             caption: { type: Type.STRING },
             hashtags: { type: Type.STRING },
+            scenes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  timeRange: { type: Type.STRING },
+                  visual: { type: Type.STRING },
+                  voiceOver: { type: Type.STRING },
+                  motionText: { type: Type.STRING },
+                },
+                required: ["timeRange", "visual", "voiceOver", "motionText"],
+              },
+            },
           },
-          required: ["caption", "hashtags"],
+          required: ["hook", "cta", "caption", "hashtags", "scenes"],
         },
       },
     });
 
     const parsed = JSON.parse(response.text || "{}") as {
+      hook?: string;
+      cta?: string;
       caption?: string;
       hashtags?: string;
+      scenes?: ScriptSceneItem[];
     };
 
+    const scenes =
+      Array.isArray(parsed.scenes) && parsed.scenes.length > 0
+        ? parsed.scenes
+        : fallbackScenes;
+
     return {
+      fullScript: {
+        ideaId: params.selectedIdea.id,
+        ideaTitle: params.selectedIdea.title,
+        hook: parsed.hook?.trim() || params.selectedIdea.hook,
+        scenes,
+        cta: parsed.cta?.trim() || fallbackScript.cta,
+        durationSeconds: dur,
+      },
       caption: parsed.caption?.trim() || fallbackCaption,
       hashtags: parsed.hashtags?.trim() || fallbackHashtags,
       mode: "gemini-api",
     };
   } catch {
     return {
+      fullScript: fallbackScript,
       caption: fallbackCaption,
       hashtags: fallbackHashtags,
       mode: "local-fallback",
     };
   }
+}
+
+export async function generateTikTokCopyWithGemini(params: {
+  title: string;
+  analysis: GeminiAnalysisPayload;
+  revisionNotes?: string | null;
+  apiKey: string | null;
+  model?: string | null;
+}): Promise<{ caption: string; hashtags: string; mode: "gemini-api" | "local-fallback" }> {
+  const idea: ContentIdeaOption =
+    params.analysis.ideaOptions?.[0] ?? {
+      id: "IDEA-1",
+      title: params.title,
+      angle: "Ringkas & Padat",
+      hook: params.analysis.hookIdea || params.title,
+      estimatedDurationSec: params.analysis.targetDurationSeconds ?? 45,
+      qcScore: 90,
+      qcVerdict: "Lolos QC",
+    };
+  const res = await generateFullScriptWithGemini({
+    title: params.title,
+    analysis: params.analysis,
+    selectedIdea: idea,
+    revisionNotes: params.revisionNotes,
+    apiKey: params.apiKey,
+    model: params.model,
+  });
+  return {
+    caption: res.caption,
+    hashtags: res.hashtags,
+    mode: res.mode,
+  };
 }

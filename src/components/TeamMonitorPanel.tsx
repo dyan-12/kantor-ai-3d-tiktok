@@ -34,11 +34,11 @@ interface TeamMonitorPanelProps {
 }
 
 const PROGRESS_STEPS = [
-  { key: "CEO", label: "Brief CEO" },
-  { key: "ANALYST", label: "Riset & Analisis" },
-  { key: "COPY", label: "SEO & Naskah" },
-  { key: "EDIT", label: "Suara, Motion & Edit" },
-  { key: "QC", label: "QC (PENDING_APPROVAL)" },
+  { key: "CEO", label: "Perintah CEO" },
+  { key: "IDEA", label: "Pilih Ide (QC)" },
+  { key: "SCRIPT", label: "Setujui Naskah" },
+  { key: "EDIT", label: "Suara/Motion/Edit" },
+  { key: "QC", label: "Konfirmasi Upload" },
   { key: "PUBLISH", label: "Publisher" },
 ] as const;
 
@@ -50,25 +50,19 @@ function computeProgress(
     return {
       percent: 0,
       currentIndex: -1,
-      summary: "Belum ada proyek aktif — buat brief baru untuk melihat progres.",
+      summary: "Belum ada proyek aktif — kirim perintah baru dari HP atau laptop.",
     };
   }
   if (busyStage) {
     const lower = busyStage.toLowerCase();
-    if (lower.includes("ceo")) {
-      return { percent: 15, currentIndex: 0, summary: busyStage };
+    if (lower.includes("riset") || lower.includes("ide")) {
+      return { percent: 22, currentIndex: 1, summary: busyStage };
     }
-    if (lower.includes("analyst") || lower.includes("riset")) {
-      return { percent: 32, currentIndex: 1, summary: busyStage };
+    if (lower.includes("naskah") || lower.includes("seo")) {
+      return { percent: 48, currentIndex: 2, summary: busyStage };
     }
-    if (lower.includes("copywriter") || lower.includes("naskah") || lower.includes("seo")) {
-      return { percent: 52, currentIndex: 2, summary: busyStage };
-    }
-    if (lower.includes("editor") || lower.includes("ffmpeg") || lower.includes("revisi")) {
-      return { percent: 74, currentIndex: 3, summary: busyStage };
-    }
-    if (lower.includes("qc") || lower.includes("pending")) {
-      return { percent: 88, currentIndex: 4, summary: busyStage };
+    if (lower.includes("produksi") || lower.includes("editor") || lower.includes("revisi")) {
+      return { percent: 75, currentIndex: 3, summary: busyStage };
     }
     if (lower.includes("publisher")) {
       return { percent: 96, currentIndex: 5, summary: busyStage };
@@ -78,19 +72,37 @@ function computeProgress(
   switch (project.status) {
     case "ANALYZING":
       return {
-        percent: project.geminiAnalysis?.highlights.length ? 42 : 20,
+        percent: 20,
         currentIndex: 1,
-        summary: "Tim Riset & Analyst memproses video mentah.",
+        summary: "Tim Riset menyusun 3 pilihan ide lolos QC.",
+      };
+    case "IDEA_REVIEW":
+      return {
+        percent: 34,
+        currentIndex: 1,
+        summary: "Menunggu Anda memilih 1 ide lolos QC di panel laporan.",
+      };
+    case "SCRIPTING":
+      return {
+        percent: 48,
+        currentIndex: 2,
+        summary: "Tim SEO & Penulis Naskah sedang menulis naskah lengkap.",
+      };
+    case "SCRIPT_REVIEW":
+      return {
+        percent: 58,
+        currentIndex: 2,
+        summary: "Menunggu Anda menyetujui naskah di panel laporan.",
       };
     case "EDITING":
       return {
-        percent: project.editedVideoUrl ? 78 : 60,
+        percent: 78,
         currentIndex: 3,
-        summary: "Tim Lantai 2 (Suara, Motion & Editing) menyiapkan klip.",
+        summary: "Tim Suara, Motion & Editing memproduksi konten.",
       };
     case "REVISION":
       return {
-        percent: 70,
+        percent: 72,
         currentIndex: 3,
         summary: `Revisi aktif: "${project.revisionNotes ?? "Menyesuaikan edit"}"`,
       };
@@ -98,7 +110,7 @@ function computeProgress(
       return {
         percent: 90,
         currentIndex: 4,
-        summary: "Berhenti di Gerbang QC — menunggu persetujuan manual Owner.",
+        summary: "Menunggu konfirmasi akhir Anda sebelum upload.",
       };
     case "APPROVED":
       return {
@@ -183,7 +195,7 @@ export function TeamMonitorPanel({
 
   return (
     <div className="space-y-4">
-      {/* 1. Live Pipeline Progress Tracker */}
+      {/* Live Pipeline Progress Tracker */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -237,9 +249,9 @@ export function TeamMonitorPanel({
         </div>
       </div>
 
-      {/* 2. Split: Obrolan Tim + Aktivitas 19 Karyawan */}
+      {/* Split: Obrolan Tim + Aktivitas 31 Karyawan */}
       <div className="grid gap-4 md:grid-cols-2">
-        {/* Obrolan Tim & Memo Kantor */}
+        {/* Obrolan Tim Kantor */}
         <div className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
@@ -282,8 +294,8 @@ export function TeamMonitorPanel({
               })
             ) : (
               <p className="py-8 text-center text-xs text-slate-500">
-                Belum ada obrolan tim. Mulai proyek baru untuk memantau diskusi
-                antar lantai.
+                Belum ada obrolan tim. Kirim perintah tugas untuk memantau diskusi
+                antar divisi.
               </p>
             )}
           </div>
@@ -303,14 +315,13 @@ export function TeamMonitorPanel({
               >
                 <option value="Semua Tim">Ke: Semua Tim</option>
                 <option value="Pak Arya (CEO)">Ke: Pak Arya (CEO)</option>
-                <option value="Raka (Analyst) & Tim Riset">Ke: Tim Riset</option>
-                <option value="Tim Lantai 2 (Suara, Motion, Editing)">
-                  Ke: Tim Lantai 2
-                </option>
+                <option value="Tim Riset">Ke: Tim Riset</option>
+                <option value="Tim Naskah & SEO">Ke: Tim Naskah &amp; SEO</option>
+                <option value="Tim Suara, Motion & Editing">Ke: Tim Produksi</option>
                 <option value="Sinta (QC)">Ke: Sinta (QC)</option>
               </select>
               <span className="text-[10px] text-slate-500">
-                {activeProject ? `Proyek: ${activeProject.id}` : "Buat proyek dulu"}
+                {activeProject ? `Proyek: ${activeProject.id}` : "Kirim perintah dulu"}
               </span>
             </div>
 
@@ -325,7 +336,7 @@ export function TeamMonitorPanel({
                 placeholder={
                   activeProject
                     ? "Kirim arahan/pesan ke obrolan tim..."
-                    : "Pilih atau buat proyek untuk chat tim"
+                    : "Buat perintah tugas dulu untuk chat tim"
                 }
                 className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none disabled:opacity-50"
               />
@@ -345,7 +356,7 @@ export function TeamMonitorPanel({
           </form>
         </div>
 
-        {/* Pantauan Aktivitas Karyawan (Sibuk Ngapain) */}
+        {/* Pantauan Aktivitas 31 Karyawan */}
         <div className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
@@ -397,7 +408,7 @@ export function TeamMonitorPanel({
                   }`}
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                         L{agent.floor}
                       </span>
@@ -405,7 +416,7 @@ export function TeamMonitorPanel({
                         {agent.name}
                       </span>
                       <span className="text-[11px] text-slate-400">
-                        — {agent.role}
+                        &mdash; {agent.role}
                       </span>
                     </div>
 
@@ -434,7 +445,9 @@ export function TeamMonitorPanel({
                   </div>
 
                   <p className="mt-1 text-[11px] leading-snug text-slate-300">
-                    <span className="text-slate-500">{agent.room}:</span>{" "}
+                    <span className="text-slate-500">
+                      {agent.division} ({agent.room}):
+                    </span>{" "}
                     {agent.currentTask}
                   </p>
                 </button>

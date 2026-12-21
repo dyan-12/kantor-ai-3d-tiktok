@@ -60,16 +60,17 @@ ZONA ATAS: SPESIFIKASI KEBUTUHAN PRODUK (BLUEPRINT AWAL)
 ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
 ================================================================================
 
-- **Status Arsitektur:** Terimplementasi penuh dan live di produksi (`https://kantor-ai-bgdyan.vercel.app/`). Stack: Next.js 16.5 App Router + TypeScript + Tailwind CSS + R3F/Drei Gedung 3D Isometrik 3 Lantai + Google Gemini SDK (`@google/genai`, default `gemini-3.5-flash-lite`) + Drizzle ORM / Neon PostgreSQL + Vercel Blob.
+- **Status Arsitektur:** Terimplementasi penuh dan live di produksi (`https://kantor-ai-bgdyan.vercel.app/`). Stack: Next.js 16.5 App Router + TypeScript + Tailwind CSS + R3F/Drei Gedung 3D Koridor Tengah 3 Lantai + Google Gemini SDK (`@google/genai`, default `gemini-3.5-flash-lite`) + Drizzle ORM / Neon PostgreSQL + Vercel Blob.
 - **Skema Aktif:**
-  - `agents` (`id`, `name`, `role`, `floor` 1–3, `room`, `status`, `activity`, `currentTask`, `systemPrompt`) — ter-seed 19 karyawan:
-    - **Lantai 3**: `CEO (Orchestrator)`, `Creative Director`, `Karyawan Santai (Game)`.
-    - **Lantai 2**: `Studio Suara (2)`, `Studio Motion (2)`, `Ruang Editing (2)`, `Karyawan Santai (Lounge)`.
-    - **Lantai 1**: `Tim Riset & Video Analyst (2)`, `SEO Specialist (2)`, `Penulis Naskah (2)`, `QC & Approval Officer (1)`, `TikTok Publisher [Terkunci] (1)`, `Resepsionis & Admin (1)`.
-  - `video_projects` (`id` `VID-YYYYMM-XXX`, `title`, `rawVideoUrl`, `editedVideoUrl`, `geminiAnalysis`, `caption`, `hashtags`, `status`, `revisionNotes`, `createdAt`, `updatedAt`).
+  - `agents` (`id`, `name`, `role`, `division`, `floor` 1–3, `room`, `status`, `activity`, `currentTask`, `systemPrompt`) — ter-seed **31 karyawan** (3–4 orang per divisi + 6 staf game/pantry/istirahat/lobby):
+    - Divisi Eksekutif & Strategi (3), Divisi Studio Suara (3), Divisi Video Editing (4), Divisi Studio Motion (4), Divisi Riset & Analisis (4), Divisi SEO & Naskah (4), Divisi QC & Publisher (3), Operasional & Lounge (6).
+    - Karyawan yang sedang `IDLE` otomatis bergerak ke area `Main Game` (L3), `Ngopi`/`Makan` (Pantry L2), atau `Istirahat`/`Ngobrol`/`Jalan` (Koridor/Sofa).
+  - `video_projects` (`id` `VID-YYYYMM-XXX`, `title`, `rawVideoUrl` opsional, `editedVideoUrl`, `geminiAnalysis`, `caption`, `hashtags`, `status`, `revisionNotes`, `createdAt`, `updatedAt`).
   - `office_memos` (`id` `MEMO-YYYYMM-XXX`, `projectId`, `fromAgent`, `toAgent`, `message`, `createdAt`).
-- **Gerbang Human-in-the-Loop Aktif:**
-  - Pipeline wajib berhenti di `PENDING_APPROVAL` (`QC & Approval Officer` status `WAITING_APPROVAL`, `TikTok Publisher` terkunci).
-  - `/api/projects/[id]/publish` menolak (HTTP 403) bila status proyek belum `APPROVED` via persetujuan manual Owner.
+- **Alur 3 Gerbang Keputusan Owner (Human-in-the-Loop):**
+  1. Perintah cepat dari HP/Laptop (teks langsung seperti *"bikinin vidio tiktok soal tools ai, durasi 45 detik"* atau upload video) &rarr; Tim Riset & QC menyusun 3 pilihan ide &rarr; berhenti di `IDEA_REVIEW` (Owner memilih 1 ide lolos QC).
+  2. Tim SEO & Penulis Naskah menulis naskah lengkap + caption + hashtag &rarr; berhenti di `SCRIPT_REVIEW` (Owner menyetujui/revisi naskah).
+  3. Tim Studio Suara, Motion & Editing memproduksi klip/storyboard &rarr; berhenti di `PENDING_APPROVAL` (Owner mengonfirmasi sebelum upload via *"Setujui & Buka Kunci Publisher"*).
+  - `/api/projects/[id]/publish` menolak (HTTP 403) bila status belum `APPROVED`.
 - **Log Pembaruan:**
-  - Upgrade arsitektur Kantor 3D menjadi gedung **cutaway isometrik 3 lantai (19 karyawan)** lengkap dengan lift kaca, karpet zona warna, ruang game pingpong, lounge sofa, lobby resepsionis, avatar manusia low-poly, bar aktivitas bawah kanvas, **Progres Produksi Real-Time**, **Obrolan Tim Kantor interaktif**, dan **Pantauan Aktivitas Karyawan**.
+  - Upgrade tampilan HP + Laptop (kotak perintah cepat + bottom nav mobile), tata letak Kantor 3D koridor tengah dengan kursi hadap kiri/kanan & depan-belakang, 31 karyawan dengan ruang istirahat/game/pantry, serta 3 gerbang laporan Owner.

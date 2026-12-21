@@ -6,8 +6,19 @@ import {
   resetAllAgentsToIdle,
   updateManyAgentsState,
 } from "@/db/repository";
-import { resolveGeminiModel } from "@/lib/gemini-service";
+import {
+  parseDurationFromInstruction,
+  resolveGeminiApiKey,
+  resolveGeminiModel,
+} from "@/lib/gemini-service";
+import { runResearchIdeasStep } from "@/lib/pipeline-runner";
 import type { ProjectStatus } from "@/types/agency";
+
+function deriveTitleFromInstruction(instruction: string): string {
+  const cleaned = instruction.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= 54) return cleaned;
+  return `${cleaned.slice(0, 51)}...`;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,27 +43,25 @@ export async function POST(request: NextRequest) {
       rawVideoUrl?: string;
       targetInstruction?: string;
       model?: string;
+      autoRunIdeas?: boolean;
     };
 
-    const title = body.title?.trim() ?? "";
-    const rawVideoUrl = body.rawVideoUrl?.trim() ?? "";
     const targetInstruction =
       body.targetInstruction?.trim() ||
-      "Potong bagian paling menarik berdurasi 15-30 detik dengan hook kuat di 3 detik pertama.";
+      body.title?.trim() ||
+      "Buatkan video TikTok menarik dengan hook kuat di 3 detik pertama.";
 
-    if (!title || title.length < 3) {
+    const title = body.title?.trim() || deriveTitleFromInstruction(targetInstruction);
+    const rawVideoUrl = body.rawVideoUrl?.trim() ?? "";
+
+    if (title.length < 3) {
       return NextResponse.json(
-        { error: "Judul proyek minimal 3 karakter." },
+        { error: "Perintah atau judul proyek minimal 3 karakter." },
         { status: 400 }
       );
     }
 
-    if (!rawVideoUrl) {
-      return NextResponse.json(
-        { error: "URL atau file video mentah wajib diisi." },
-        { status: 400 }
-      );
-    }
+    const durationSec = parseDurationFromInstruction(targetInstruction);
 
     await resetAllAgentsToIdle();
     await updateManyAgentsState([
@@ -60,25 +69,25 @@ export async function POST(request: NextRequest) {
         id: "ceo-orchestrator",
         status: "WORKING",
         activity: "Kerja",
-        currentTask: `Menerima brief "${title}" & mendelegasikan ke tim`,
+        currentTask: `Menerima perintah "${title}" (${durationSec}s)`,
       },
       {
         id: "creative-director",
         status: "WORKING",
         activity: "Ngobrol",
-        currentTask: `Menyusun arahan kreatif untuk "${title}"`,
+        currentTask: `Membahas konsep "${title}" bersama CEO`,
       },
       {
         id: "lobby-admin",
         status: "DONE",
-        activity: "Kerja",
-        currentTask: `Mencatat brief masuk "${title}" ke sistem kantor`,
+        activity: "Jalan",
+        currentTask: `Mengantar perintah baru "${title}" ke Tim Riset`,
       },
       {
         id: "tiktok-publisher",
         status: "IDLE",
         activity: "Istirahat",
-        currentTask: "Terminal TERKUNCI — menunggu persetujuan Owner",
+        currentTask: "Terminal TERKUNCI — menunggu konfirmasi Owner",
         role: "TikTok Publisher [Terkunci]",
       },
     ]);
@@ -89,8 +98,9 @@ export async function POST(request: NextRequest) {
       status: "ANALYZING",
       geminiAnalysis: {
         targetInstruction,
+        targetDurationSeconds: durationSec,
         modelUsed: resolveGeminiModel(body.model),
-        summary: "Brief diterima CEO (Orchestrator). Menunggu Tim Riset & Video Analyst...",
+        summary: "Perintah diterima CEO (Lantai 3). Tim Riset sedang menyusun ide lolos QC...",
         hookIdea: "",
         highlights: [],
         analyzedAt: new Date().toISOString(),
@@ -102,15 +112,28 @@ export async function POST(request: NextRequest) {
       projectId: project.id,
       fromAgent: "Owner",
       toAgent: "Pak Arya (CEO)",
-      message: `Brief baru "${title}": ${targetInstruction}`,
+      message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik).`,
     });
 
     await createMemo({
       projectId: project.id,
       fromAgent: "Pak Arya (CEO)",
-      toAgent: "Dina (Creative Director) & Raka (Analyst)",
-      message: `Delegasi proyek ${project.id}: Segera riset tren, analisis video mentah, dan susun timestamp highlight terbaik.`,
+      toAgent: "Raka (Riset) & Sinta (QC)",
+      message: `Delegasi ${project.id}: Susun 3 pilihan ide konten yang lolos QC untuk dipilih Owner.`,
     });
+
+    if (body.autoRunIdeas !== false) {
+      const apiKey = resolveGeminiApiKey(request.headers.get("x-gemini-api-key"));
+      const ideaResult = await runResearchIdeasStep({
+        projectId: project.id,
+        apiKey,
+        model: body.model,
+      });
+      return NextResponse.json(
+        { project: ideaResult.project, warning: ideaResult.warning },
+        { status: 201 }
+      );
+    }
 
     return NextResponse.json({ project }, { status: 201 });
   } catch (err) {

@@ -7,7 +7,7 @@ interface NewProjectModalProps {
   open: boolean;
   onClose: () => void;
   onSubmitBrief: (payload: {
-    title: string;
+    title?: string;
     rawVideoUrl: string;
     targetInstruction: string;
   }) => Promise<void>;
@@ -36,13 +36,12 @@ async function createDemoWebmBlob(): Promise<Blob> {
   });
 
   recorder.start();
-  const totalFrames = 72; // 3 seconds at 24fps
+  const totalFrames = 72;
   for (let frame = 0; frame < totalFrames; frame++) {
     const progress = frame / totalFrames;
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(0, 0, 360, 640);
 
-    // Subtle accent bar
     ctx.fillStyle = "#0284c7";
     ctx.fillRect(24, 90, Math.round(312 * progress), 10);
 
@@ -53,7 +52,6 @@ async function createDemoWebmBlob(): Promise<Blob> {
     ctx.fillStyle = "#94a3b8";
     ctx.fillText("Raw Clip Sample (9:16)", 28, 196);
 
-    // Moving subject box
     const boxY = 260 + Math.sin(progress * Math.PI * 3) * 42;
     ctx.fillStyle = frame < 24 ? "#f59e0b" : "#10b981";
     ctx.fillRect(60, boxY, 240, 140);
@@ -84,7 +82,7 @@ export function NewProjectModal({
   const [title, setTitle] = useState("");
   const [rawVideoUrl, setRawVideoUrl] = useState("");
   const [targetInstruction, setTargetInstruction] = useState(
-    "Cari 3 detik hook terkuat, potong menjadi video vertikal 9:16 siap FYP dengan CTA komentar."
+    "bikinin vidio tiktok soal tools ai, durasi 45 detik"
   );
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -134,7 +132,7 @@ export function NewProjectModal({
       });
       await uploadFileToServer(file);
       if (!title.trim()) {
-        setTitle("Demo Review Produk AI");
+        setTitle("Demo Review Tools AI");
       }
     } catch (err) {
       setErrorMsg(
@@ -148,19 +146,15 @@ export function NewProjectModal({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (title.trim().length < 3) {
-      setErrorMsg("Judul proyek minimal 3 karakter.");
-      return;
-    }
-    if (!rawVideoUrl.trim()) {
-      setErrorMsg("Unggah file video atau masukkan URL video mentah terlebih dahulu.");
+    if (targetInstruction.trim().length < 5 && title.trim().length < 3) {
+      setErrorMsg("Tuliskan perintah tugas atau judul proyek minimal 5 karakter.");
       return;
     }
 
     setSubmitting(true);
     try {
       await onSubmitBrief({
-        title: title.trim(),
+        ...(title.trim() ? { title: title.trim() } : {}),
         rawVideoUrl: rawVideoUrl.trim(),
         targetInstruction: targetInstruction.trim(),
       });
@@ -184,7 +178,7 @@ export function NewProjectModal({
       aria-modal="true"
       aria-labelledby="new-project-title"
     >
-      <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
@@ -192,10 +186,11 @@ export function NewProjectModal({
             </div>
             <div>
               <h2 id="new-project-title" className="text-base font-semibold">
-                Brief Proyek Baru ke CEO (Lantai 3)
+                Perintah Tugas Baru ke CEO (Lantai 3)
               </h2>
               <p className="text-xs text-slate-400">
-                Pipeline otomatis berhenti di QC (PENDING_APPROVAL) untuk persetujuan Owner.
+                Ketik perintah saja atau lampirkan video mentah. Tim akan menyusun ide
+                lolos QC untuk Anda pilih.
               </p>
             </div>
           </div>
@@ -212,87 +207,93 @@ export function NewProjectModal({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
             <label
-              htmlFor="project-title-input"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
-            >
-              Judul Proyek Konten
-            </label>
-            <input
-              id="project-title-input"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Unboxing Setup Meja Kerja Minimalis"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-950/70 px-3.5 py-3 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500 hover:bg-slate-900">
-              {uploading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
-              ) : (
-                <Upload className="h-4 w-4 text-sky-400" />
-              )}
-              <span>{uploading ? "Mengunggah..." : "Upload File Video (MP4/WebM)"}</span>
-              <input
-                type="file"
-                accept="video/mp4,video/webm,video/quicktime,video/ogg"
-                className="hidden"
-                disabled={uploading || submitting}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void uploadFileToServer(file);
-                }}
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={handleGenerateDemoClip}
-              disabled={uploading || submitting}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Sparkles className="h-4 w-4 text-amber-400" />
-              <span>Buat Video Sampel WebM (3s)</span>
-            </button>
-          </div>
-
-          <div>
-            <label
-              htmlFor="raw-video-url-input"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300"
-            >
-              <Link2 className="h-3.5 w-3.5 text-slate-400" />
-              <span>Atau Masukkan URL Video Mentah</span>
-            </label>
-            <input
-              id="raw-video-url-input"
-              type="text"
-              value={rawVideoUrl}
-              onChange={(e) => setRawVideoUrl(e.target.value)}
-              placeholder="https://... atau /uploads/video.mp4"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
-            />
-            {uploadSourceInfo && (
-              <p className="mt-1.5 text-[11px] text-emerald-400">{uploadSourceInfo}</p>
-            )}
-          </div>
-
-          <div>
-            <label
               htmlFor="target-instruction-input"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Instruksi Target untuk CEO (Orchestrator)
+              Perintah Tugas ke Tim AI (Wajib)
             </label>
             <textarea
               id="target-instruction-input"
               rows={3}
               value={targetInstruction}
               onChange={(e) => setTargetInstruction(e.target.value)}
+              placeholder="Contoh: bikinin vidio tiktok soal tools ai, durasi 45 detik"
               className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="project-title-input"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              Judul Proyek (Opsional — otomatis dibuat dari perintah)
+            </label>
+            <input
+              id="project-title-input"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Tools AI Gratis 2026"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+            />
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-3">
+            <p className="text-xs font-medium text-slate-300">
+              Lampirkan Video Mentah (Opsional — boleh dikosongkan)
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500">
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                ) : (
+                  <Upload className="h-4 w-4 text-sky-400" />
+                )}
+                <span>{uploading ? "Mengunggah..." : "Upload MP4 / WebM"}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                  className="hidden"
+                  disabled={uploading || submitting}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void uploadFileToServer(file);
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={handleGenerateDemoClip}
+                disabled={uploading || submitting}
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50"
+              >
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                <span>Buat Sampel WebM (3s)</span>
+              </button>
+            </div>
+
+            <div>
+              <label
+                htmlFor="raw-video-url-input"
+                className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400"
+              >
+                <Link2 className="h-3 w-3" />
+                <span>Atau URL Video Mentah</span>
+              </label>
+              <input
+                id="raw-video-url-input"
+                type="text"
+                value={rawVideoUrl}
+                onChange={(e) => setRawVideoUrl(e.target.value)}
+                placeholder="Kosongkan jika ingin tim buat dari naskah AI"
+                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+              {uploadSourceInfo && (
+                <p className="mt-1 text-[11px] text-emerald-400">{uploadSourceInfo}</p>
+              )}
+            </div>
           </div>
 
           {errorMsg && (
@@ -315,7 +316,7 @@ export function NewProjectModal({
               className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Kirim Brief & Jalankan Tim AI</span>
+              <span>Perintahkan Tim AI</span>
             </button>
           </div>
         </form>

@@ -11,6 +11,9 @@ export type AgentActivity =
 
 export type ProjectStatus =
   | "ANALYZING"
+  | "IDEA_REVIEW"
+  | "SCRIPTING"
+  | "SCRIPT_REVIEW"
   | "EDITING"
   | "PENDING_APPROVAL"
   | "REVISION"
@@ -36,12 +39,43 @@ export interface FfmpegCutPlan {
   engineNote: string;
 }
 
+export interface ContentIdeaOption {
+  id: string;
+  title: string;
+  angle: string;
+  hook: string;
+  estimatedDurationSec: number;
+  qcScore: number;
+  qcVerdict: string;
+}
+
+export interface ScriptSceneItem {
+  timeRange: string;
+  visual: string;
+  voiceOver: string;
+  motionText: string;
+}
+
+export interface FullScriptPlan {
+  ideaId: string;
+  ideaTitle: string;
+  hook: string;
+  scenes: ScriptSceneItem[];
+  cta: string;
+  durationSeconds: number;
+  approvedAt?: string;
+}
+
 export interface GeminiAnalysisPayload {
   targetInstruction: string;
+  targetDurationSeconds?: number;
   modelUsed: string;
   summary: string;
   hookIdea: string;
   highlights: HighlightSegment[];
+  ideaOptions?: ContentIdeaOption[];
+  selectedIdeaId?: string;
+  fullScript?: FullScriptPlan;
   ffmpegPlan?: FfmpegCutPlan;
   analyzedAt: string;
   mode: "gemini-api" | "local-fallback";
@@ -51,6 +85,7 @@ export interface AgentRecord {
   id: string;
   name: string;
   role: string;
+  division: string;
   floor: number;
   room: string;
   status: AgentStatus;

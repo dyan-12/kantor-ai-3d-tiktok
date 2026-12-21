@@ -5,10 +5,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  FileCheck2,
   Film,
+  Lightbulb,
   Loader2,
   Lock,
   Play,
+  RefreshCw,
   RotateCcw,
   Save,
   Scissors,
@@ -21,6 +24,19 @@ import type { ProjectStatus, VideoProjectRecord } from "@/types/agency";
 interface ApprovalReportPanelProps {
   project: VideoProjectRecord;
   busyStage: string | null;
+  onSelectIdea: (projectId: string, ideaId: string) => Promise<void>;
+  onRegenerateIdeas: (projectId: string) => Promise<void>;
+  onApproveScript: (
+    projectId: string,
+    payload: {
+      action: "approve" | "revise";
+      hook?: string;
+      cta?: string;
+      caption?: string;
+      hashtags?: string;
+      revisionNotes?: string;
+    }
+  ) => Promise<void>;
   onSaveMetadata: (
     projectId: string,
     payload: { caption: string; hashtags: string }
@@ -35,11 +51,23 @@ const STATUS_BADGE_MAP: Record<
   { label: string; className: string }
 > = {
   ANALYZING: {
-    label: "ANALYZING",
+    label: "RISET & ANALISIS",
     className: "border-sky-500/40 bg-sky-500/15 text-sky-300",
   },
+  IDEA_REVIEW: {
+    label: "PILIH IDE (QC)",
+    className: "border-cyan-500/50 bg-cyan-500/15 text-cyan-200",
+  },
+  SCRIPTING: {
+    label: "PENULISAN NASKAH",
+    className: "border-indigo-500/40 bg-indigo-500/15 text-indigo-300",
+  },
+  SCRIPT_REVIEW: {
+    label: "SETUJUI NASKAH",
+    className: "border-violet-500/50 bg-violet-500/15 text-violet-200",
+  },
   EDITING: {
-    label: "EDITING",
+    label: "PRODUKSI TIM L2/L3",
     className: "border-indigo-500/40 bg-indigo-500/15 text-indigo-300",
   },
   PENDING_APPROVAL: {
@@ -63,32 +91,117 @@ const STATUS_BADGE_MAP: Record<
 export function ApprovalReportPanel({
   project,
   busyStage,
+  onSelectIdea,
+  onRegenerateIdeas,
+  onApproveScript,
   onSaveMetadata,
   onApproveAndUnlock,
   onRequestRevision,
   onRunPipeline,
 }: ApprovalReportPanelProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fullScript = project.geminiAnalysis?.fullScript;
+
+  const [hookDraft, setHookDraft] = useState(fullScript?.hook ?? "");
+  const [ctaDraft, setCtaDraft] = useState(fullScript?.cta ?? "");
   const [caption, setCaption] = useState(project.caption);
   const [hashtags, setHashtags] = useState(project.hashtags);
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaSavedFeedback, setMetaSavedFeedback] = useState<string | null>(null);
+
   const [showRevisionBox, setShowRevisionBox] = useState(false);
   const [revisionNotes, setRevisionNotes] = useState(project.revisionNotes ?? "");
+  const [showScriptRevisionBox, setShowScriptRevisionBox] = useState(false);
+  const [scriptRevisionNotes, setScriptRevisionNotes] = useState("");
+
   const [actionError, setActionError] = useState<string | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [revising, setRevising] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState(false);
 
   const badge = STATUS_BADGE_MAP[project.status];
+  const isIdeaReview = project.status === "IDEA_REVIEW";
+  const isScriptReview = project.status === "SCRIPT_REVIEW";
   const isPendingApproval = project.status === "PENDING_APPROVAL";
   const isUnlocked =
     project.status === "APPROVED" || project.status === "PUBLISHED";
-  const videoSrc = project.editedVideoUrl || project.rawVideoUrl;
+  const videoSrc = project.editedVideoUrl || project.rawVideoUrl || "";
+  const ideas = project.geminiAnalysis?.ideaOptions ?? [];
 
   function handleSeekTo(seconds: number) {
     if (!videoRef.current) return;
     videoRef.current.currentTime = seconds;
     void videoRef.current.play().catch(() => undefined);
+  }
+
+  async function handleChooseIdea(ideaId: string) {
+    setSubmittingAction(true);
+    setActionError(null);
+    try {
+      await onSelectIdea(project.id, ideaId);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal memilih ide."
+      );
+    } finally {
+      setSubmittingAction(false);
+    }
+  }
+
+  async function handleRegenerateClick() {
+    setSubmittingAction(true);
+    setActionError(null);
+    try {
+      await onRegenerateIdeas(project.id);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal membuat ulang pilihan ide."
+      );
+    } finally {
+      setSubmittingAction(false);
+    }
+  }
+
+  async function handleApproveScriptClick() {
+    setSubmittingAction(true);
+    setActionError(null);
+    try {
+      await onApproveScript(project.id, {
+        action: "approve",
+        hook: hookDraft,
+        cta: ctaDraft,
+        caption,
+        hashtags,
+      });
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal menyetujui naskah."
+      );
+    } finally {
+      setSubmittingAction(false);
+    }
+  }
+
+  async function handleReviseScriptSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!scriptRevisionNotes.trim()) {
+      setActionError("Tuliskan catatan revisi naskah terlebih dahulu.");
+      return;
+    }
+    setSubmittingAction(true);
+    setActionError(null);
+    try {
+      await onApproveScript(project.id, {
+        action: "revise",
+        revisionNotes: scriptRevisionNotes.trim(),
+      });
+      setShowScriptRevisionBox(false);
+      setScriptRevisionNotes("");
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal mengirim revisi naskah."
+      );
+    } finally {
+      setSubmittingAction(false);
+    }
   }
 
   async function handleSaveCopy(e: React.FormEvent) {
@@ -109,10 +222,9 @@ export function ApprovalReportPanel({
   }
 
   async function handleApproveClick() {
-    setApproving(true);
+    setSubmittingAction(true);
     setActionError(null);
     try {
-      // Save latest caption/hashtags before approving
       if (caption !== project.caption || hashtags !== project.hashtags) {
         await onSaveMetadata(project.id, { caption, hashtags });
       }
@@ -122,7 +234,7 @@ export function ApprovalReportPanel({
         err instanceof Error ? err.message : "Gagal menyetujui proyek."
       );
     } finally {
-      setApproving(false);
+      setSubmittingAction(false);
     }
   }
 
@@ -132,7 +244,7 @@ export function ApprovalReportPanel({
       setActionError("Tuliskan catatan revisi untuk Video Editor.");
       return;
     }
-    setRevising(true);
+    setSubmittingAction(true);
     setActionError(null);
     try {
       await onRequestRevision(project.id, revisionNotes.trim());
@@ -142,14 +254,14 @@ export function ApprovalReportPanel({
         err instanceof Error ? err.message : "Gagal mengirim permintaan revisi."
       );
     } finally {
-      setRevising(false);
+      setSubmittingAction(false);
     }
   }
 
   return (
     <div className="space-y-4">
       {/* Project Header & Publisher Lock Guard */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -161,10 +273,20 @@ export function ApprovalReportPanel({
               >
                 {badge.label}
               </span>
+              {project.geminiAnalysis?.targetDurationSeconds && (
+                <span className="rounded bg-slate-950 px-2 py-0.5 font-mono text-[10px] text-slate-400">
+                  Target {project.geminiAnalysis.targetDurationSeconds}s
+                </span>
+              )}
             </div>
             <h3 className="mt-2 text-base font-semibold text-slate-100">
               {project.title}
             </h3>
+            {project.geminiAnalysis?.targetInstruction && (
+              <p className="mt-1 text-xs text-slate-400">
+                Perintah Owner: &ldquo;{project.geminiAnalysis.targetInstruction}&rdquo;
+              </p>
+            )}
           </div>
 
           <div
@@ -190,7 +312,7 @@ export function ApprovalReportPanel({
 
         {busyStage && (
           <div className="mt-3 flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-950/40 px-3 py-2 text-xs text-sky-200">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
             <span>{busyStage}</span>
           </div>
         )}
@@ -198,14 +320,14 @@ export function ApprovalReportPanel({
         {(project.status === "ANALYZING" || project.status === "EDITING") &&
           !busyStage && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-xs text-slate-300">
-              <span>Proyek belum mencapai gerbang QC (PENDING_APPROVAL).</span>
+              <span>Proyek siap dilanjutkan ke tahap berikutnya.</span>
               <button
                 type="button"
                 onClick={() => void onRunPipeline(project.id, false)}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
               >
                 <Play className="h-3.5 w-3.5" />
-                <span>Lanjutkan ke QC</span>
+                <span>Jalankan Tim</span>
               </button>
             </div>
           )}
@@ -227,260 +349,540 @@ export function ApprovalReportPanel({
         )}
       </div>
 
-      {/* Mandatory Owner Approval Gate Panel */}
-      <div
-        className={`rounded-xl border p-4 transition-colors ${
-          isPendingApproval
-            ? "border-amber-500/60 bg-slate-900 shadow-lg shadow-amber-950/20"
-            : "border-slate-800 bg-slate-900/80"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert
-              className={`h-4 w-4 ${
-                isPendingApproval ? "text-amber-400" : "text-slate-400"
-              }`}
-            />
-            <h4 className="text-sm font-semibold text-slate-100">
-              Laporan Pratinjau Siap Upload
-            </h4>
-          </div>
-          <span className="text-[11px] font-medium text-slate-400">
-            Gerbang Human-in-the-Loop
-          </span>
+      {actionError && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{actionError}</span>
         </div>
+      )}
 
-        {/* Video Preview Player */}
-        <div className="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
-          <video
-            ref={videoRef}
-            key={videoSrc}
-            src={videoSrc}
-            controls
-            playsInline
-            className="max-h-72 w-full bg-black object-contain"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <Film className="h-3.5 w-3.5 text-sky-400" />
-              <span>
-                {project.editedVideoUrl && project.editedVideoUrl !== project.rawVideoUrl
-                  ? "Video Hasil Render Editor"
-                  : "Video Sumber / Pratinjau"}
-              </span>
+      {/* =================================================================== */}
+      {/* GERBANG 1: PILIH IDE LOLOS QC                                       */}
+      {/* =================================================================== */}
+      {isIdeaReview && (
+        <div className="rounded-2xl border border-cyan-500/60 bg-slate-900 p-4 shadow-lg shadow-cyan-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Lightbulb className="h-4 w-4 text-cyan-400" />
+              <h4 className="text-sm font-semibold text-slate-100">
+                Laporan 1: Pilih Ide yang Lolos QC
+              </h4>
+            </div>
+            <button
+              type="button"
+              disabled={submittingAction}
+              onClick={() => void handleRegenerateClick()}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Cari Ide Lain</span>
+            </button>
+          </div>
+
+          <p className="mt-2.5 text-xs text-slate-300">
+            {project.geminiAnalysis?.summary}
+          </p>
+
+          <div className="mt-3 space-y-2.5">
+            {ideas.map((idea) => (
+              <div
+                key={idea.id}
+                className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 transition-colors hover:border-cyan-500/50"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-100">
+                    {idea.title}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                      QC {idea.qcScore}%
+                    </span>
+                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                      {idea.estimatedDurationSec}s
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-1 text-[11px] text-cyan-300">
+                  Sudut Pandang: {idea.angle} &bull; {idea.qcVerdict}
+                </p>
+                <p className="mt-1.5 rounded-lg bg-slate-900 p-2 text-xs italic text-slate-200">
+                  &ldquo;{idea.hook}&rdquo;
+                </p>
+                <button
+                  type="button"
+                  disabled={submittingAction || Boolean(busyStage)}
+                  onClick={() => void handleChooseIdea(idea.id)}
+                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
+                >
+                  {submittingAction ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Pilih Ide Ini &amp; Buat Naskah</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* GERBANG 2: PERSETUJUAN NASKAH OWNER                                 */}
+      {/* =================================================================== */}
+      {isScriptReview && fullScript && (
+        <div className="rounded-2xl border border-violet-500/60 bg-slate-900 p-4 shadow-lg shadow-violet-950/20">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <FileCheck2 className="h-4 w-4 text-violet-400" />
+              <h4 className="text-sm font-semibold text-slate-100">
+                Laporan 2: Persetujuan Naskah &amp; Caption
+              </h4>
+            </div>
+            <span className="rounded bg-violet-500/15 px-2 py-0.5 font-mono text-[10px] text-violet-200">
+              {fullScript.durationSeconds} detik
             </span>
-            <span className="font-mono text-slate-300 break-all">{videoSrc}</span>
           </div>
-        </div>
 
-        {/* Gemini Multimodal Timestamp Highlights */}
-        {project.geminiAnalysis && (
-          <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                <Clock className="h-3.5 w-3.5 text-sky-400" />
-                <span>Timestamp Highlight Gemini ({project.geminiAnalysis.modelUsed})</span>
-              </span>
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-                {project.geminiAnalysis.mode === "gemini-api"
-                  ? "Gemini Multimodal Live"
-                  : "Simulasi Lokal"}
-              </span>
+          <p className="mt-2.5 text-xs font-medium text-violet-300">
+            Ide Terpilih: {fullScript.ideaTitle}
+          </p>
+
+          <div className="mt-3 space-y-3">
+            <div>
+              <label
+                htmlFor="script-hook-input"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Hook Pembuka (3 Detik Pertama)
+              </label>
+              <input
+                id="script-hook-input"
+                type="text"
+                value={hookDraft}
+                onChange={(e) => setHookDraft(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+              />
             </div>
 
-            <p className="text-xs leading-relaxed text-slate-300">
-              {project.geminiAnalysis.summary}
-            </p>
-
-            {project.geminiAnalysis.highlights.length > 0 && (
-              <div className="grid gap-2 sm:grid-cols-3">
-                {project.geminiAnalysis.highlights.map((seg, idx) => (
-                  <button
-                    key={`${seg.start}-${idx}`}
-                    type="button"
-                    onClick={() => handleSeekTo(seg.startSeconds)}
-                    className="flex flex-col items-start rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:border-sky-500/60 hover:bg-slate-800/80"
-                  >
-                    <div className="flex w-full items-center justify-between text-[11px] font-mono text-sky-400">
-                      <span>
-                        {seg.start} - {seg.end}
-                      </span>
-                      <span className="text-emerald-400">{seg.score}%</span>
-                    </div>
-                    <span className="mt-1 text-xs font-semibold text-slate-100">
-                      {seg.label}
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-slate-300">
+                Rincian Adegan &amp; Voice-Over ({fullScript.scenes.length} Segmen)
+              </span>
+              {fullScript.scenes.map((sc, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-violet-300">
+                      {sc.timeRange}
                     </span>
-                    <span className="mt-0.5 text-[11px] text-slate-400">
-                      {seg.reason}
+                    <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+                      Teks Layar: {sc.motionText}
                     </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {project.geminiAnalysis.ffmpegPlan && (
-              <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900/90 p-2.5 text-[11px]">
-                <div className="flex items-center gap-1.5 font-medium text-indigo-300">
-                  <Scissors className="h-3.5 w-3.5" />
-                  <span>
-                    Paket FFmpeg ({project.geminiAnalysis.ffmpegPlan.aspectRatio},{" "}
-                    {project.geminiAnalysis.ffmpegPlan.durationSeconds}s)
-                  </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Visual: {sc.visual}
+                  </p>
+                  <p className="mt-1 text-slate-100">
+                    VO: &ldquo;{sc.voiceOver}&rdquo;
+                  </p>
                 </div>
-                <p className="mt-1 text-slate-400">
-                  {project.geminiAnalysis.ffmpegPlan.engineNote}
-                </p>
-                <code className="mt-1.5 block overflow-x-auto rounded bg-slate-950 p-2 font-mono text-[10px] text-slate-300">
-                  {project.geminiAnalysis.ffmpegPlan.command}
-                </code>
-              </div>
-            )}
-          </div>
-        )}
+              ))}
+            </div>
 
-        {/* Caption & Hashtag Direct Editor */}
-        <form onSubmit={handleSaveCopy} className="mt-4 space-y-3">
-          <div>
-            <label
-              htmlFor="owner-caption-editor"
-              className="mb-1 block text-xs font-medium text-slate-300"
-            >
-              Caption TikTok (Sinkron ke Neon DB)
-            </label>
-            <textarea
-              id="owner-caption-editor"
-              rows={3}
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Tulis atau sunting caption TikTok di sini..."
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
-            />
-          </div>
+            <div>
+              <label
+                htmlFor="script-cta-input"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Call-To-Action (CTA Penutup)
+              </label>
+              <input
+                id="script-cta-input"
+                type="text"
+                value={ctaDraft}
+                onChange={(e) => setCtaDraft(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
 
-          <div>
-            <label
-              htmlFor="owner-hashtags-editor"
-              className="mb-1 block text-xs font-medium text-slate-300"
-            >
-              Hashtags
-            </label>
-            <input
-              id="owner-hashtags-editor"
-              type="text"
-              value={hashtags}
-              onChange={(e) => setHashtags(e.target.value)}
-              placeholder="#fyp #tiktokindonesia"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
-            />
-          </div>
+            <div>
+              <label
+                htmlFor="script-caption-input"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Draft Caption TikTok
+              </label>
+              <textarea
+                id="script-caption-input"
+                rows={2}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="submit"
-              disabled={savingMeta}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:opacity-50"
-            >
-              {savingMeta ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5 text-sky-400" />
-              )}
-              <span>Simpan Caption & Hashtag</span>
-            </button>
-            {metaSavedFeedback && (
-              <span className="text-xs text-emerald-400">{metaSavedFeedback}</span>
-            )}
-          </div>
-        </form>
+            <div>
+              <label
+                htmlFor="script-hashtags-input"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Draft Hashtags SEO
+              </label>
+              <input
+                id="script-hashtags-input"
+                type="text"
+                value={hashtags}
+                onChange={(e) => setHashtags(e.target.value)}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
 
-        {actionError && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{actionError}</span>
-          </div>
-        )}
-
-        {/* Owner Manual Decision Controls */}
-        {isPendingApproval && (
-          <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap gap-2.5 pt-2">
               <button
                 type="button"
-                disabled={approving || revising || Boolean(busyStage)}
-                onClick={() => void handleApproveClick()}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                disabled={submittingAction || Boolean(busyStage)}
+                onClick={() => void handleApproveScriptClick()}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
               >
-                {approving ? (
+                {submittingAction ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4" />
                 )}
-                <span>Setujui &amp; Buka Kunci Publisher</span>
+                <span>Setujui Naskah &amp; Jalankan Produksi</span>
               </button>
 
               <button
                 type="button"
-                disabled={approving || revising || Boolean(busyStage)}
-                onClick={() => setShowRevisionBox((prev) => !prev)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-950/30 px-4 py-2.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-900/40 disabled:opacity-50"
+                disabled={submittingAction || Boolean(busyStage)}
+                onClick={() => setShowScriptRevisionBox((prev) => !prev)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/40"
               >
-                <RotateCcw className="h-4 w-4" />
-                <span>Minta Revisi</span>
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Revisi Naskah</span>
               </button>
             </div>
 
-            {showRevisionBox && (
+            {showScriptRevisionBox && (
               <form
-                onSubmit={handleRevisionSubmit}
-                className="space-y-2.5 rounded-xl border border-rose-500/40 bg-slate-950 p-3.5"
+                onSubmit={handleReviseScriptSubmit}
+                className="space-y-2 rounded-xl border border-rose-500/40 bg-slate-950 p-3"
               >
-                <label
-                  htmlFor="revision-notes-input"
-                  className="block text-xs font-medium text-rose-200"
-                >
-                  Catatan Revisi untuk Video Editor
-                </label>
                 <textarea
-                  id="revision-notes-input"
                   rows={2}
-                  value={revisionNotes}
-                  onChange={(e) => setRevisionNotes(e.target.value)}
-                  placeholder="Contoh: Potong bagian awal lebih cepat 2 detik dan perkuat hook di awal."
+                  value={scriptRevisionNotes}
+                  onChange={(e) => setScriptRevisionNotes(e.target.value)}
+                  placeholder="Contoh: Buat bahasa lebih santai dan tambahkan contoh tool AI gratis."
                   className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 focus:border-rose-500 focus:outline-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowRevisionBox(false)}
-                    className="rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:bg-slate-800"
+                    onClick={() => setShowScriptRevisionBox(false)}
+                    className="rounded-lg px-3 py-1.5 text-xs text-slate-400"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    disabled={revising}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                    disabled={submittingAction}
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
                   >
-                    {revising && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>Kirim Revisi ke Editor</span>
+                    Tulis Ulang Naskah
                   </button>
                 </div>
               </form>
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        {project.status === "PUBLISHED" && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>
-              Disetujui Owner &amp; selesai diproses oleh TikTok Publisher. Terminal
-              siap untuk proyek berikutnya.
+      {/* =================================================================== */}
+      {/* GERBANG 3: LAPORAN PRATINJAU SIAP UPLOAD (PENDING_APPROVAL)         */}
+      {/* =================================================================== */}
+      {!isIdeaReview && !isScriptReview && (
+        <div
+          className={`rounded-2xl border p-4 transition-colors ${
+            isPendingApproval
+              ? "border-amber-500/60 bg-slate-900 shadow-lg shadow-amber-950/20"
+              : "border-slate-800 bg-slate-900/80"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert
+                className={`h-4 w-4 ${
+                  isPendingApproval ? "text-amber-400" : "text-slate-400"
+                }`}
+              />
+              <h4 className="text-sm font-semibold text-slate-100">
+                Laporan Pratinjau Siap Upload
+              </h4>
+            </div>
+            <span className="text-[11px] font-medium text-slate-400">
+              Konfirmasi Akhir Owner
             </span>
           </div>
-        )}
-      </div>
+
+          {/* Video Preview Player OR Storyboard 9:16 Preview */}
+          {videoSrc ? (
+            <div className="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+              <video
+                ref={videoRef}
+                key={videoSrc}
+                src={videoSrc}
+                controls
+                playsInline
+                className="max-h-72 w-full bg-black object-contain"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-400">
+                <span className="flex items-center gap-1.5">
+                  <Film className="h-3.5 w-3.5 text-sky-400" />
+                  <span>
+                    {project.editedVideoUrl &&
+                    project.editedVideoUrl !== project.rawVideoUrl
+                      ? "Video Hasil Render Editor"
+                      : "Video Pratinjau"}
+                  </span>
+                </span>
+                <span className="font-mono text-slate-300 break-all">
+                  {videoSrc}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/90 p-3.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-200">
+                <span className="flex items-center gap-1.5">
+                  <Film className="h-4 w-4 text-amber-400" />
+                  <span>Pratinjau Paket Produksi Naskah &amp; Adegan (9:16)</span>
+                </span>
+                <span className="font-mono text-[10px] text-emerald-400">
+                  {fullScript?.durationSeconds ??
+                    project.geminiAnalysis?.targetDurationSeconds ??
+                    45}
+                  s Siap Rilis
+                </span>
+              </div>
+              {fullScript && (
+                <div className="mt-2.5 space-y-2">
+                  {fullScript.scenes.map((sc, i) => (
+                    <div
+                      key={i}
+                      className="rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-[11px]"
+                    >
+                      <div className="flex justify-between font-mono text-sky-400">
+                        <span>{sc.timeRange}</span>
+                        <span className="text-amber-300">{sc.motionText}</span>
+                      </div>
+                      <p className="mt-1 text-slate-200">{sc.voiceOver}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Gemini Highlight & FFmpeg Summary */}
+          {project.geminiAnalysis && (
+            <div className="mt-4 space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                  <Clock className="h-3.5 w-3.5 text-sky-400" />
+                  <span>
+                    Analisis &amp; Segmen ({project.geminiAnalysis.modelUsed})
+                  </span>
+                </span>
+                <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                  {project.geminiAnalysis.mode === "gemini-api"
+                    ? "Gemini Live"
+                    : "Mode Terstruktur"}
+                </span>
+              </div>
+
+              {project.geminiAnalysis.highlights.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {project.geminiAnalysis.highlights.map((seg, idx) => (
+                    <button
+                      key={`${seg.start}-${idx}`}
+                      type="button"
+                      onClick={() => handleSeekTo(seg.startSeconds)}
+                      className="flex flex-col items-start rounded-lg border border-slate-800 bg-slate-900 p-2.5 text-left transition-colors hover:border-sky-500/60 hover:bg-slate-800/80"
+                    >
+                      <div className="flex w-full items-center justify-between text-[11px] font-mono text-sky-400">
+                        <span>
+                          {seg.start} - {seg.end}
+                        </span>
+                        <span className="text-emerald-400">{seg.score}%</span>
+                      </div>
+                      <span className="mt-1 text-xs font-semibold text-slate-100">
+                        {seg.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {project.geminiAnalysis.ffmpegPlan && (
+                <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5 text-[11px]">
+                  <div className="flex items-center gap-1.5 font-medium text-indigo-300">
+                    <Scissors className="h-3.5 w-3.5" />
+                    <span>
+                      Paket FFmpeg ({project.geminiAnalysis.ffmpegPlan.aspectRatio},{" "}
+                      {project.geminiAnalysis.ffmpegPlan.durationSeconds}s)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-slate-400">
+                    {project.geminiAnalysis.ffmpegPlan.engineNote}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Caption & Hashtag Direct Editor */}
+          <form onSubmit={handleSaveCopy} className="mt-4 space-y-3">
+            <div>
+              <label
+                htmlFor="owner-caption-editor"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Caption TikTok (Sinkron ke Neon DB)
+              </label>
+              <textarea
+                id="owner-caption-editor"
+                rows={3}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Tulis atau sunting caption TikTok di sini..."
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="owner-hashtags-editor"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                Hashtags
+              </label>
+              <input
+                id="owner-hashtags-editor"
+                type="text"
+                value={hashtags}
+                onChange={(e) => setHashtags(e.target.value)}
+                placeholder="#fyp #tiktokindonesia"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="submit"
+                disabled={savingMeta}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:opacity-50"
+              >
+                {savingMeta ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5 text-sky-400" />
+                )}
+                <span>Simpan Caption &amp; Hashtag</span>
+              </button>
+              {metaSavedFeedback && (
+                <span className="text-xs text-emerald-400">
+                  {metaSavedFeedback}
+                </span>
+              )}
+            </div>
+          </form>
+
+          {/* Owner Manual Decision Controls */}
+          {isPendingApproval && (
+            <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={submittingAction || Boolean(busyStage)}
+                  onClick={() => void handleApproveClick()}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {submittingAction ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>Setujui &amp; Buka Kunci Publisher</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submittingAction || Boolean(busyStage)}
+                  onClick={() => setShowRevisionBox((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-950/30 px-4 py-2.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-900/40 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Minta Revisi</span>
+                </button>
+              </div>
+
+              {showRevisionBox && (
+                <form
+                  onSubmit={handleRevisionSubmit}
+                  className="space-y-2.5 rounded-xl border border-rose-500/40 bg-slate-950 p-3.5"
+                >
+                  <label
+                    htmlFor="revision-notes-input"
+                    className="block text-xs font-medium text-rose-200"
+                  >
+                    Catatan Revisi untuk Video Editor
+                  </label>
+                  <textarea
+                    id="revision-notes-input"
+                    rows={2}
+                    value={revisionNotes}
+                    onChange={(e) => setRevisionNotes(e.target.value)}
+                    placeholder="Contoh: Percepat potongan detik awal dan besarkan teks hook."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 focus:border-rose-500 focus:outline-none"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowRevisionBox(false)}
+                      className="rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:bg-slate-800"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingAction}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                    >
+                      {submittingAction && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      <span>Kirim Revisi ke Editor</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+          {project.status === "PUBLISHED" && (
+            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-200">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>
+                Disetujui Owner &amp; selesai diproses oleh TikTok Publisher.
+                Terminal siap untuk proyek berikutnya.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

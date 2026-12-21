@@ -10,6 +10,7 @@ export const agents = pgTable("agents", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   role: text("role").notNull(),
+  division: text("division").notNull().default("Produksi"),
   floor: integer("floor").notNull(),
   room: text("room").notNull().default("Ruang Produksi"),
   status: text("status").$type<AgentStatus>().notNull().default("IDLE"),
@@ -23,7 +24,7 @@ export const agents = pgTable("agents", {
 export const videoProjects = pgTable("video_projects", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
-  rawVideoUrl: text("raw_video_url").notNull(),
+  rawVideoUrl: text("raw_video_url").notNull().default(""),
   editedVideoUrl: text("edited_video_url"),
   geminiAnalysis: jsonb("gemini_analysis").$type<GeminiAnalysisPayload | null>(),
   caption: text("caption").notNull().default(""),

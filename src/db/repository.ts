@@ -51,6 +51,7 @@ async function readLocalStore(): Promise<LocalStoreData> {
       return {
         ...def,
         ...prev,
+        division: def.division,
         floor: def.floor,
         room: def.room,
         activity: prev.activity ?? def.activity,
@@ -150,19 +151,21 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
       .values(missing)
       .onConflictDoNothing({ target: agents.id });
 
-    // Safely align floor & room layout for existing core agents after 2->3 floor upgrade
     for (const def of DEFAULT_AGENTS) {
       const cur = existingMap.get(def.id);
-      if (cur && (cur.floor !== def.floor || cur.room !== def.room)) {
+      if (
+        cur &&
+        (cur.floor !== def.floor ||
+          cur.room !== def.room ||
+          cur.division !== def.division)
+      ) {
         await db
           .update(agents)
           .set({
             floor: def.floor,
             room: def.room,
-            role:
-              def.id === "tiktok-publisher"
-                ? cur.role
-                : def.role,
+            division: def.division,
+            role: def.id === "tiktok-publisher" ? cur.role : def.role,
           })
           .where(eq(agents.id, def.id));
       }
@@ -263,6 +266,7 @@ export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
         activity: def.activity,
         currentTask: def.currentTask,
         role: def.role,
+        division: def.division,
         floor: def.floor,
         room: def.room,
       })
