@@ -576,7 +576,7 @@ export function AgencyWorkspace() {
   const latestMemo: OfficeMemoRecord | null = snapshot?.memos[0] ?? null;
 
   return (
-    <div className="min-h-screen bg-[#070b14] pb-20 text-slate-100 lg:pb-6">
+    <div className="min-h-screen overflow-x-hidden bg-[#070b14] pb-20 text-slate-100 lg:pb-6">
       {/* Top Navbar (Mobile + Laptop Friendly with Overflow Menu) */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -824,7 +824,7 @@ export function AgencyWorkspace() {
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Left Column: 3-Floor Central-Corridor Office + Activity Bar + Progress/Chat/Team */}
           <div
-            className={`space-y-4 lg:col-span-7 ${
+            className={`min-w-0 space-y-4 lg:col-span-7 ${
               mobileTab === "reports" ? "hidden lg:block" : ""
             }`}
           >
@@ -956,7 +956,7 @@ export function AgencyWorkspace() {
 
           {/* Right Column: Project Queue + 3-Gate Owner Report Panel */}
           <div
-            className={`space-y-4 lg:col-span-5 ${
+            className={`min-w-0 space-y-4 lg:col-span-5 ${
               mobileTab !== "reports" ? "hidden lg:block" : ""
             }`}
           >
