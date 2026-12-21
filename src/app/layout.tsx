@@ -7,7 +7,11 @@ export const metadata: Metadata = {
     "Kantor virtual 3D interaktif 2 lantai untuk produksi konten TikTok dengan Gemini Multimodal, FFmpeg, PostgreSQL Neon, dan persetujuan mutlak Human-in-the-Loop.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html lang="id" className="h-full antialiased">
       <body className="min-h-full bg-slate-950 font-sans text-slate-100">
