@@ -6,7 +6,9 @@ let cachedDb: ReturnType<typeof drizzle<typeof schema>> | null = null;
 
 export function isNeonConfigured(): boolean {
   const url = process.env.DATABASE_URL?.trim();
-  return Boolean(url && (url.startsWith("postgres://") || url.startsWith("postgresql://")));
+  if (!url) return false;
+  if (url.includes("ep-example-") || url.includes(":password@")) return false;
+  return url.startsWith("postgres://") || url.startsWith("postgresql://");
 }
 
 export function getNeonDb() {
