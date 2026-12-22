@@ -486,53 +486,54 @@ export async function renderStoryboardHdVideo(
       ctx.fillText(`${curMmSs} / ${totMmSs}`, 672, 104);
       ctx.textAlign = "left";
 
-      // Scene badge pill
+      // Scene badge pill (strictly within TikTok/IG/FB Safe Zone: x <= 576, bottom <= 1030!)
       ctx.fillStyle = "rgba(2, 132, 199, 0.9)";
-      ctx.fillRect(48, 146, 490, 44);
+      ctx.fillRect(42, 146, 460, 44);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 20px monospace";
-      ctx.fillText(activeSlide.badge.slice(0, 36), 66, 175);
+      ctx.font = "bold 19px monospace";
+      ctx.fillText(activeSlide.badge.slice(0, 34), 58, 175);
 
-      // Motion Headline
+      // Motion Headline (Safe Zone right clearance 140px for Like/Comment/Share icons)
       const yOffset = (1 - Math.min(1, slideElapsed * 2.5)) * 20;
       ctx.fillStyle = "#facc15";
-      ctx.font = "bold 40px Inter, sans-serif";
-      const headLines = wrapCanvasText(ctx, activeSlide.headline, 624).slice(0, 3);
+      ctx.font = "bold 38px Inter, sans-serif";
+      const headLines = wrapCanvasText(ctx, activeSlide.headline, 535).slice(0, 3);
       headLines.forEach((ln, idx) => {
-        ctx.fillText(ln, 48, 255 + yOffset + idx * 50);
+        ctx.fillText(ln, 42, 250 + yOffset + idx * 48);
       });
 
-      // Voice-Over / Subtitle Card placed cleanly near bottom third (leaves middle video subject visible!)
-      const subY = drewClip ? 830 : 595;
-      const subH = drewClip ? 310 : 355;
+      // Voice-Over / Subtitle Card strictly inside TikTok/FB/IG Safe Zone (right clear 140px, bottom clear 250px!)
+      const subY = drewClip ? 720 : 560;
+      const subH = drewClip ? 290 : 330;
+      const subW = 540;
       ctx.fillStyle = drewClip
-        ? "rgba(7, 11, 20, 0.82)"
+        ? "rgba(7, 11, 20, 0.84)"
         : "rgba(15, 23, 42, 0.9)";
-      ctx.fillRect(44, subY, 632, subH);
+      ctx.fillRect(42, subY, subW, subH);
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 3;
-      ctx.strokeRect(44, subY, 632, subH);
+      ctx.strokeRect(42, subY, subW, subH);
 
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "600 29px Inter, sans-serif";
-      const bodyLines = wrapCanvasText(ctx, activeSlide.body, 580).slice(0, 5);
+      ctx.font = "600 26px Inter, sans-serif";
+      const bodyLines = wrapCanvasText(ctx, activeSlide.body, subW - 44).slice(0, 5);
       bodyLines.forEach((ln, idx) => {
-        ctx.fillText(ln, 70, subY + 62 + idx * 42);
+        ctx.fillText(ln, 64, subY + 54 + idx * 38);
       });
 
-      // Animated waveform bars inside subtitle box
-      for (let b = 0; b < 24; b++) {
-        const bh = 8 + Math.abs(Math.sin(elapsedSec * 7 + b * 0.6)) * 22;
-        ctx.fillStyle = b / 24 <= slideProgress ? "#38bdf8" : "#334155";
-        ctx.fillRect(70 + b * 24, subY + subH - 26 - bh, 14, bh);
+      // Animated waveform bars inside subtitle box (safe zone compliant)
+      for (let b = 0; b < 20; b++) {
+        const bh = 8 + Math.abs(Math.sin(elapsedSec * 7 + b * 0.6)) * 20;
+        ctx.fillStyle = b / 20 <= slideProgress ? "#38bdf8" : "#334155";
+        ctx.fillRect(64 + b * 24, subY + subH - 22 - bh, 14, bh);
       }
 
       if (!drewClip) {
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "500 22px Inter, sans-serif";
-        const footLines = wrapCanvasText(ctx, activeSlide.footer, 624).slice(0, 3);
+        ctx.font = "500 20px Inter, sans-serif";
+        const footLines = wrapCanvasText(ctx, activeSlide.footer, 535).slice(0, 2);
         footLines.forEach((ln, idx) => {
-          ctx.fillText(ln, 48, 1035 + idx * 32);
+          ctx.fillText(ln, 42, 955 + idx * 28);
         });
       }
 

@@ -62,7 +62,7 @@ const OfficeScene = dynamic(() => import("./office-3d/OfficeScene"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full min-h-[340px] sm:min-h-[480px] items-center justify-center rounded-xl border border-slate-800 bg-[#070b14] text-xs text-slate-400">
-      Memuat Kantor 3D Isometrik (3 Lantai &bull; 34 Karyawan)...
+      Memuat Kantor 3D Isometrik (3 Lantai &bull; 35 Karyawan)...
     </div>
   ),
 });
@@ -867,7 +867,7 @@ export function AgencyWorkspace() {
                 </span>
                 <span className="hidden sm:inline">&bull;</span>
                 <span className="hidden text-slate-300 sm:inline">
-                  3 Lantai &bull; {snapshot?.agents.length ?? 34} Karyawan
+                  3 Lantai &bull; {snapshot?.agents.length ?? 35} Karyawan
                 </span>
               </div>
             </div>

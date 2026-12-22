@@ -520,6 +520,30 @@ async function dispatchWebhook(
   }
 }
 
+async function runWithRetryMax3(
+  fn: () => Promise<SocialPublishResult>
+): Promise<SocialPublishResult> {
+  const MAX_RETRIES = 3;
+  let lastResult = await fn();
+  if (lastResult.status !== "error") return lastResult;
+
+  for (let attempt = 2; attempt <= MAX_RETRIES; attempt++) {
+    await delay(attempt * 500);
+    lastResult = await fn();
+    if (lastResult.status !== "error") {
+      return {
+        ...lastResult,
+        message: `${lastResult.message} (Berhasil pada percobaan ke-${attempt}/${MAX_RETRIES})`,
+      };
+    }
+  }
+
+  return {
+    ...lastResult,
+    message: `[Gagal setelah ${MAX_RETRIES}x retry API] ${lastResult.message}`,
+  };
+}
+
 export async function publishToSelectedPlatforms(params: {
   project: VideoProjectRecord;
   resolvedVideoUrl: string;
@@ -558,45 +582,53 @@ export async function publishToSelectedPlatforms(params: {
 
   if (chosen.includes("tiktok")) {
     results.push(
-      await publishToTikTok(
-        params.project,
-        params.resolvedVideoUrl,
-        creds.tiktokAccessToken,
-        creds.tiktokMode
+      await runWithRetryMax3(() =>
+        publishToTikTok(
+          params.project,
+          params.resolvedVideoUrl,
+          creds.tiktokAccessToken,
+          creds.tiktokMode
+        )
       )
     );
   }
 
   if (chosen.includes("instagram")) {
     results.push(
-      await publishToInstagram(
-        params.project,
-        params.resolvedVideoUrl,
-        creds.metaAccessToken,
-        creds.instagramAccountId
+      await runWithRetryMax3(() =>
+        publishToInstagram(
+          params.project,
+          params.resolvedVideoUrl,
+          creds.metaAccessToken,
+          creds.instagramAccountId
+        )
       )
     );
   }
 
   if (chosen.includes("facebook")) {
     results.push(
-      await publishToFacebook(
-        params.project,
-        params.resolvedVideoUrl,
-        creds.metaAccessToken,
-        creds.facebookPageId
+      await runWithRetryMax3(() =>
+        publishToFacebook(
+          params.project,
+          params.resolvedVideoUrl,
+          creds.metaAccessToken,
+          creds.facebookPageId
+        )
       )
     );
   }
 
   if (chosen.includes("webhook")) {
     results.push(
-      await dispatchWebhook(
-        params.project,
-        params.resolvedVideoUrl,
-        chosen,
-        creds.webhookUrl,
-        creds.webhookSecret
+      await runWithRetryMax3(() =>
+        dispatchWebhook(
+          params.project,
+          params.resolvedVideoUrl,
+          chosen,
+          creds.webhookUrl,
+          creds.webhookSecret
+        )
       )
     );
   }

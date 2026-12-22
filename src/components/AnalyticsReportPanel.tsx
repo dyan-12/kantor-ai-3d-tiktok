@@ -234,18 +234,43 @@ export function AnalyticsReportPanel({
                             : "bg-amber-500/20 text-amber-300"
                         }`}
                       >
-                        Potensi {va.engagementPotential}
+                        {va.windowLabel || "24 Jam"} &bull; {va.engagementPotential}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-300">{va.summary}</p>
-                    <div className="mt-1.5 grid gap-1.5 text-[10px] sm:grid-cols-2">
-                      <div className="rounded-lg bg-emerald-950/25 p-2 text-emerald-200">
-                        <strong>Poin Kuat:</strong> {va.strengths[0]}
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-[10px] sm:grid-cols-4">
+                      <div className="rounded bg-slate-900 px-2 py-1 text-slate-300">
+                        Views:{" "}
+                        <strong className="text-sky-300">
+                          {(va.views ?? 0).toLocaleString("id-ID")}
+                        </strong>
                       </div>
-                      <div className="rounded-lg bg-amber-950/25 p-2 text-amber-200">
-                        <strong>Saran Optimasi:</strong> {va.improvements[0]}
+                      <div className="rounded bg-slate-900 px-2 py-1 text-slate-300">
+                        Watch:{" "}
+                        <strong className="text-slate-100">
+                          {va.avgWatchTimeSec ?? 0}s
+                        </strong>
+                      </div>
+                      <div className="rounded bg-slate-900 px-2 py-1 text-slate-300">
+                        Completion:{" "}
+                        <strong className="text-emerald-300">
+                          {va.completionRatePct ?? 0}%
+                        </strong>
+                      </div>
+                      <div className="rounded bg-slate-900 px-2 py-1 text-slate-300">
+                        Engagement:{" "}
+                        <strong className="text-amber-300">
+                          {(va.engagementCount ?? 0).toLocaleString("id-ID")}
+                        </strong>
                       </div>
                     </div>
+                    <p className="mt-1.5 text-[11px] text-slate-200">
+                      <strong className="text-cyan-300">Diagnosa:</strong>{" "}
+                      {va.diagnosis || va.summary}
+                    </p>
+                    <p className="mt-1 text-[11px] text-emerald-200">
+                      <strong>Rekomendasi Berikutnya:</strong>{" "}
+                      {va.nextContentRecommendation || va.improvements[0]}
+                    </p>
                   </div>
                 ))}
               </div>

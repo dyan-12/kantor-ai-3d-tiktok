@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { formatAgentHandoffJson } from "@/lib/agent-sop";
 import { requireOwnerSession } from "@/lib/auth";
 import {
   createMemo,
@@ -61,19 +62,37 @@ export async function POST(
         currentTask: "Memperkuat motion hook sesuai revisi Owner",
       },
       {
+        id: "upload-confirmation-officer",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Meneruskan catatan revisi Owner ke 1. AI CEO: "${revisionNotes}"`,
+      },
+      {
+        id: "ceo-orchestrator",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Mengembalikan revisi ${id} ke 3. Suara/Motion/Edit`,
+      },
+      {
         id: "tiktok-publisher",
         status: "IDLE",
         activity: "Istirahat",
-        currentTask: "Terminal TERKUNCI — menunggu persetujuan Owner",
-        role: "TikTok Publisher [Terkunci]",
+        currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
+        role: "6. AI Publisher [Terkunci]",
       },
     ]);
 
     await createMemo({
       projectId: id,
-      fromAgent: "Sinta (QC & Approval Officer)",
-      toAgent: "Bima (Editor) & Fajar (Motion)",
-      message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Segera kerjakan ulang di Lantai 2 lalu kirim kembali ke QC!`,
+      fromAgent: "5. Rara (Konfirmasi Upload)",
+      toAgent: "1. Pak Arya (AI CEO) -> 3. Suara/Motion/Edit",
+      message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Dikembalikan via AI CEO ke tim Suara/Motion/Edit untuk perbaikan terstruktur. ${formatAgentHandoffJson({
+        agent_step: 5,
+        agent_key: "konfirmasi_upload",
+        status: "REVISION",
+        next_agent: "ceo",
+        summary: `Revisi Owner: ${revisionNotes}`,
+      })}`,
     });
 
     return NextResponse.json({ project: updated });

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI, Type } from "@google/genai";
+import { SHARED_BRAND_GUIDELINES } from "@/lib/agent-sop";
 import {
   DEFAULT_GEMINI_MODEL,
   GEMINI_MODEL_OPTIONS,
@@ -462,16 +463,17 @@ export async function generateFullScriptWithGemini(params: {
   try {
     const ai = new GoogleGenAI({ apiKey: params.apiKey });
     const prompt = [
-      "Anda adalah Tim SEO & Penulis Naskah TikTok profesional.",
+      "Anda adalah 2. AI Pembuat Naskah (Creative Scriptwriter & SEO) untuk TikTok, Facebook Reels, dan Instagram Reels.",
+      SHARED_BRAND_GUIDELINES,
       `Judul Proyek: ${params.title}`,
       `Perintah Target: ${params.analysis.targetInstruction}`,
       `Ide Terpilih Owner: ${params.selectedIdea.title} (${params.selectedIdea.angle})`,
-      `Hook Awal: ${params.selectedIdea.hook}`,
+      `Hook Awal (0-3 detik): ${params.selectedIdea.hook}`,
       `Target Durasi Video: tepat ${dur} detik (mulai 00:00 sampai ${formatMmSs(dur)}).`,
       params.revisionNotes
         ? `Catatan Revisi Naskah Owner: ${params.revisionNotes}`
         : "",
-      `Susun naskah lengkap dibagi menjadi ${dur >= 60 ? "5 hingga 6" : "4"} segmen adegan berurutan yang rentang timeRange-nya mencakup penuh dari 00:00 hingga ${formatMmSs(dur)} (timeRange, visual, voiceOver berbahasa Indonesia natural untuk dibacakan TTS, motionText), CTA penutup, caption TikTok, dan 5 hashtag SEO relevan berbahasa Indonesia.`,
+      `Susun naskah lengkap dengan gaya bahasa percakapan sehari-hari Indonesia yang natural (BUKAN bahasa kaku terjemahan mesin), dibagi menjadi ${dur >= 60 ? "5 hingga 6" : "4"} segmen adegan berurutan yang rentang timeRange-nya mencakup penuh dari 00:00 hingga ${formatMmSs(dur)} (Hook 0-3 detik, Body 3-${formatMmSs(Math.max(4, dur - 5))}, CTA akhir) dengan field (timeRange, visual, voiceOver, motionText), CTA penutup, caption, dan 5 hashtag SEO relevan.`,
     ]
       .filter(Boolean)
       .join("\n");

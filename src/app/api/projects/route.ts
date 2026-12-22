@@ -7,6 +7,7 @@ import {
   resetAllAgentsToIdle,
   updateManyAgentsState,
 } from "@/db/repository";
+import { formatAgentHandoffJson } from "@/lib/agent-sop";
 import {
   parseDurationFromInstruction,
   resolveGeminiApiKey,
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest) {
       },
     ]);
 
+    const nowIso = new Date().toISOString();
     const project = await createProject({
       title,
       rawVideoUrl,
@@ -112,10 +114,20 @@ export async function POST(request: NextRequest) {
         targetDurationSeconds: durationSec,
         rawVideoUrls: clipList,
         modelUsed: resolveGeminiModel(body.model),
-        summary: "Perintah diterima CEO (Lantai 3). Tim Riset sedang menyusun ide lolos QC...",
+        summary: "Perintah diterima 1. AI CEO (Lantai 3). Didelegasikan ke 2. Pembuat Naskah & Riset...",
         hookIdea: "",
         highlights: [],
-        analyzedAt: new Date().toISOString(),
+        agentHandoffs: [
+          {
+            agent_step: 1,
+            agent_key: "ceo",
+            status: "IN_PROGRESS",
+            next_agent: "pembuat_naskah",
+            summary: `Delegasi "${title}" (${durationSec}s${clipList.length > 0 ? `, ${clipList.length} klip galeri` : ""}) ke 2. Pembuat Naskah.`,
+            createdAt: nowIso,
+          },
+        ],
+        analyzedAt: nowIso,
         mode: "local-fallback",
       },
     });
@@ -123,15 +135,21 @@ export async function POST(request: NextRequest) {
     await createMemo({
       projectId: project.id,
       fromAgent: "Owner",
-      toAgent: "Pak Arya (CEO)",
+      toAgent: "1. Pak Arya (AI CEO)",
       message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik${clipList.length > 0 ? ` • ${clipList.length} video mentah dari galeri` : ""}).`,
     });
 
     await createMemo({
       projectId: project.id,
-      fromAgent: "Pak Arya (CEO)",
-      toAgent: "Raka (Riset) & Sinta (QC)",
-      message: `Delegasi ${project.id}: Susun 3 pilihan ide konten yang lolos QC untuk dipilih Owner.`,
+      fromAgent: "1. Pak Arya (AI CEO)",
+      toAgent: "2. Pembuat Naskah (Nadia & Raka)",
+      message: `Status Proyek: In Progress | Delegasi Tugas: 2. Pembuat Naskah -> Susun konsep & naskah (${durationSec}s) untuk ${project.id}. ${formatAgentHandoffJson({
+        agent_step: 1,
+        agent_key: "ceo",
+        status: "IN_PROGRESS",
+        next_agent: "pembuat_naskah",
+        summary: `Delegasi proyek ${project.id} ke Pembuat Naskah`,
+      })}`,
     });
 
     if (body.autoRunIdeas !== false) {

@@ -161,7 +161,7 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
       .onConflictDoNothing({ target: agents.id });
   }
 
-  // Upgrade default appearance/room fields for rows that still hold generic DB column defaults
+  // Upgrade default appearance/room/division/SOP systemPrompt fields automatically
   for (const def of DEFAULT_AGENTS) {
     const cur = existingMap.get(def.id);
     if (!cur) continue;
@@ -169,6 +169,7 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
       cur.floor !== def.floor ||
       cur.room !== def.room ||
       cur.division !== def.division ||
+      cur.systemPrompt !== def.systemPrompt ||
       cur.shirtColor === "#334155";
     if (needsUpgrade) {
       await db
@@ -177,6 +178,7 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
           floor: def.floor,
           room: def.room,
           division: def.division,
+          systemPrompt: def.systemPrompt,
           role: def.id === "tiktok-publisher" ? cur.role : def.role,
           ...(cur.shirtColor === "#334155"
             ? {

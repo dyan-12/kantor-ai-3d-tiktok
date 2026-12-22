@@ -37,12 +37,13 @@ interface TeamMonitorPanelProps {
 }
 
 const PROGRESS_STEPS = [
-  { key: "CEO", label: "Perintah CEO" },
-  { key: "IDEA", label: "Pilih Ide (QC)" },
-  { key: "SCRIPT", label: "Setujui Naskah" },
-  { key: "EDIT", label: "Suara/Motion/Edit" },
-  { key: "QC", label: "Konfirmasi Upload" },
-  { key: "PUBLISH", label: "Publisher" },
+  { key: "CEO", label: "1. AI CEO" },
+  { key: "NASKAH", label: "2. Pembuat Naskah" },
+  { key: "PROD", label: "3. Suara/Motion/Edit" },
+  { key: "QC", label: "4. QC" },
+  { key: "KONFIRMASI", label: "5. Konfirmasi Upload" },
+  { key: "PUBLISHER", label: "6. Publisher" },
+  { key: "ANALISA", label: "7. Analisa" },
 ] as const;
 
 function computeProgress(
@@ -53,79 +54,82 @@ function computeProgress(
     return {
       percent: 0,
       currentIndex: -1,
-      summary: "Belum ada proyek aktif — kirim perintah baru dari HP atau laptop.",
+      summary: "Belum ada proyek aktif — kirim perintah baru ke 1. AI CEO dari HP atau laptop.",
     };
   }
   if (busyStage) {
     const lower = busyStage.toLowerCase();
-    if (lower.includes("riset") || lower.includes("ide")) {
-      return { percent: 22, currentIndex: 1, summary: busyStage };
-    }
-    if (lower.includes("naskah") || lower.includes("seo")) {
-      return { percent: 48, currentIndex: 2, summary: busyStage };
+    if (lower.includes("riset") || lower.includes("ide") || lower.includes("naskah") || lower.includes("seo")) {
+      return { percent: 28, currentIndex: 1, summary: busyStage };
     }
     if (lower.includes("produksi") || lower.includes("editor") || lower.includes("revisi")) {
-      return { percent: 75, currentIndex: 3, summary: busyStage };
+      return { percent: 52, currentIndex: 2, summary: busyStage };
+    }
+    if (lower.includes("qc")) {
+      return { percent: 68, currentIndex: 3, summary: busyStage };
     }
     if (lower.includes("publisher")) {
-      return { percent: 96, currentIndex: 5, summary: busyStage };
+      return { percent: 90, currentIndex: 5, summary: busyStage };
+    }
+    if (lower.includes("analisa")) {
+      return { percent: 96, currentIndex: 6, summary: busyStage };
     }
   }
 
   switch (project.status) {
     case "ANALYZING":
       return {
-        percent: 20,
-        currentIndex: 1,
-        summary: "Tim Riset menyusun 3 pilihan ide lolos QC.",
+        percent: 16,
+        currentIndex: 0,
+        summary: "1. AI CEO menerima perintah & mendelegasikan ke 2. Pembuat Naskah.",
       };
     case "IDEA_REVIEW":
       return {
-        percent: 34,
+        percent: 28,
         currentIndex: 1,
-        summary: "Menunggu Anda memilih 1 ide lolos QC di panel laporan.",
+        summary: "2. Pembuat Naskah & Riset menyusun 3 ide — menunggu pilihan Anda.",
       };
     case "SCRIPTING":
       return {
-        percent: 48,
-        currentIndex: 2,
-        summary: "Tim SEO & Penulis Naskah sedang menulis naskah lengkap.",
+        percent: 38,
+        currentIndex: 1,
+        summary: "2. Pembuat Naskah menulis Hook (0-3s), Body natural, CTA & SEO.",
       };
     case "SCRIPT_REVIEW":
       return {
-        percent: 58,
-        currentIndex: 2,
+        percent: 45,
+        currentIndex: 1,
         summary: "Menunggu Anda menyetujui naskah di panel laporan.",
       };
     case "EDITING":
       return {
-        percent: 78,
-        currentIndex: 3,
-        summary: "Tim Suara, Motion & Editing memproduksi konten.",
+        percent: 58,
+        currentIndex: 2,
+        summary: "3. Suara/Motion/Edit menggabungkan klip 9:16, VO, BGM & Safe Zone.",
       };
     case "REVISION":
       return {
-        percent: 72,
-        currentIndex: 3,
-        summary: `Revisi aktif: "${project.revisionNotes ?? "Menyesuaikan edit"}"`,
+        percent: 52,
+        currentIndex: 2,
+        summary: `Revisi aktif via 1. AI CEO -> 3. Suara/Motion/Edit: "${project.revisionNotes ?? "Menyesuaikan edit"}"`,
       };
     case "PENDING_APPROVAL":
       return {
-        percent: 90,
+        percent: 76,
         currentIndex: 4,
-        summary: "Menunggu konfirmasi akhir Anda sebelum upload.",
+        summary: "4. QC LOLOS — 5. Konfirmasi Upload menunggu ACC eksplisit Owner.",
       };
     case "APPROVED":
       return {
-        percent: 96,
+        percent: 88,
         currentIndex: 5,
-        summary: "Disetujui Owner — Publisher terbuka dan memproses rilis.",
+        summary: "ACC Owner valid — 6. Publisher membuka kunci & mengeksekusi upload.",
       };
     case "PUBLISHED":
       return {
         percent: 100,
         currentIndex: 6,
-        summary: "Selesai! Konten sudah disetujui Owner & dirilis.",
+        summary: "Selesai! 6. Publisher terbit & 7. Analisa menyusun laporan harian.",
       };
   }
 }
@@ -234,7 +238,7 @@ export function TeamMonitorPanel({
           <span>{progress.summary}</span>
         </p>
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
           {PROGRESS_STEPS.map((st, idx) => {
             const done = progress.currentIndex > idx || progress.percent === 100;
             const current = progress.currentIndex === idx && progress.percent < 100;
@@ -325,12 +329,14 @@ export function TeamMonitorPanel({
                   aria-label="Tujuan pesan tim"
                   className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
                 >
-                  <option value="Semua Tim">Ke: Semua Tim</option>
-                  <option value="Pak Arya (CEO)">Ke: Pak Arya (CEO)</option>
-                  <option value="Tim Riset">Ke: Tim Riset</option>
-                  <option value="Tim Naskah & SEO">Ke: Tim Naskah &amp; SEO</option>
-                  <option value="Tim Suara, Motion & Editing">Ke: Tim Produksi</option>
-                  <option value="Sinta (QC)">Ke: Sinta (QC)</option>
+                  <option value="Semua Tim">Ke: Semua Tim (1-7)</option>
+                  <option value="1. Pak Arya (AI CEO)">Ke: 1. AI CEO</option>
+                  <option value="2. Pembuat Naskah">Ke: 2. Pembuat Naskah</option>
+                  <option value="3. Suara/Motion/Edit">Ke: 3. Suara/Motion/Edit</option>
+                  <option value="4. AI QC">Ke: 4. AI QC</option>
+                  <option value="5. Konfirmasi Upload">Ke: 5. Konfirmasi Upload</option>
+                  <option value="6. AI Publisher">Ke: 6. AI Publisher</option>
+                  <option value="7. AI Analisa">Ke: 7. AI Analisa</option>
                 </select>
                 <span className="text-[10px] text-slate-500">
                   {activeProject ? `Proyek: ${activeProject.id}` : "Kirim perintah dulu"}

@@ -132,6 +132,7 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "seo-specialist-2": { position: [6.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
   "qc-approval-officer": { position: [3.9, 0, 2.0], rotationY: 0, pose: "desk" },
   "qc-assistant": { position: [6.4, 0, 2.0], rotationY: Math.PI, pose: "desk" },
+  "upload-confirmation-officer": { position: [5.15, 0, -4.9], rotationY: 0, pose: "desk" },
   "tiktok-publisher": { position: [6.6, 0, 3.1], rotationY: -Math.PI / 2, pose: "desk" },
 
   // Operasional, Game, Pantry & Lounge — ALL lounge spots align 1:1 with actual 3D seats!

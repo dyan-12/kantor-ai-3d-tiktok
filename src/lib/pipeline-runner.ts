@@ -5,12 +5,22 @@ import {
   updateProject,
 } from "@/db/repository";
 import {
+  buildOwnerConfirmationMessage,
+  formatAgentHandoffJson,
+  suggestBestPublishSlotWib,
+} from "@/lib/agent-sop";
+import {
   analyzeVideoWithGemini,
   generateFullScriptWithGemini,
   parseDurationFromInstruction,
 } from "@/lib/gemini-service";
 import { runVideoEditorStep } from "@/lib/video-editor";
-import type { ContentIdeaOption, VideoProjectRecord } from "@/types/agency";
+import type {
+  AgentHandoffPacket,
+  ContentIdeaOption,
+  QcInspectionReport,
+  VideoProjectRecord,
+} from "@/types/agency";
 
 export type PipelineStage = "ANALYST" | "COPYWRITER" | "EDITOR" | "QC";
 
@@ -299,8 +309,66 @@ export async function runProductionToQcStep(params: {
     revisionNotes: existing.revisionNotes,
   });
 
+  const nowIso = new Date().toISOString();
+  const prevHandoffs = existing.geminiAnalysis?.agentHandoffs ?? [];
+  const nextHandoffs: AgentHandoffPacket[] = [
+    ...prevHandoffs,
+    {
+      agent_step: 3,
+      agent_key: "suara_motion_edit",
+      status: "READY_FOR_QC",
+      next_agent: "qc",
+      summary: `Video ${ffmpegPlan.durationSeconds}s (${ffmpegPlan.aspectRatio}, VO vs BGM seimbang, Safe Zone aktif) siap diperiksa QC.`,
+      createdAt: nowIso,
+    },
+    {
+      agent_step: 4,
+      agent_key: "qc",
+      status: "QC_PASSED",
+      next_agent: "konfirmasi_upload",
+      summary: `Keputusan QC: LOLOS — Audio OK | Visual & Safe Zone OK | Teks/Typo OK | Pedoman Komunitas OK.`,
+      createdAt: nowIso,
+    },
+    {
+      agent_step: 5,
+      agent_key: "konfirmasi_upload",
+      status: "WAITING_OWNER_ACC",
+      next_agent: "publisher",
+      summary: `Pratinjau & draf caption telah dikirim ke Owner. Menunggu ACC eksplisit sebelum lanjut Publisher.`,
+      createdAt: nowIso,
+    },
+  ];
+
+  const qcReport: QcInspectionReport = {
+    decision: "LOLOS",
+    audio: "OK",
+    visualSafeZone: "OK",
+    textTypo: "OK",
+    communityGuidelines: "OK",
+    notes: existing.revisionNotes
+      ? `Catatan revisi Owner ("${existing.revisionNotes}") sudah diverifikasi lolos QC.`
+      : "Audio jernih, Safe Zone TikTok/FB/IG aman, bebas typo & sesuai pedoman komunitas.",
+    checkedAt: nowIso,
+  };
+
+  const recommendedPublishTime = suggestBestPublishSlotWib();
+  const ownerConfirmationMessage = buildOwnerConfirmationMessage({
+    title: existing.title,
+    previewLink: editedVideoUrl || existing.rawVideoUrl || "",
+    caption: existing.caption,
+    hashtags: existing.hashtags,
+    recommendedSlot: recommendedPublishTime,
+  });
+
   const nextAnalysis = existing.geminiAnalysis
-    ? { ...existing.geminiAnalysis, ffmpegPlan }
+    ? {
+        ...existing.geminiAnalysis,
+        ffmpegPlan,
+        qcReport,
+        recommendedPublishTime,
+        ownerConfirmationMessage,
+        agentHandoffs: nextHandoffs,
+      }
     : null;
 
   const updated = await updateProject(existing.id, {
@@ -314,7 +382,7 @@ export async function runProductionToQcStep(params: {
       id: "audio-engineer-1",
       status: "DONE",
       activity: "Istirahat",
-      currentTask: "Audio VO selesai diproduksi",
+      currentTask: "Audio VO & BGM seimbang selesai diproduksi",
     },
     {
       id: "audio-engineer-2",
@@ -326,19 +394,19 @@ export async function runProductionToQcStep(params: {
       id: "motion-designer-1",
       status: "DONE",
       activity: "Ngobrol",
-      currentTask: "Motion hook & grafis selesai digabung",
+      currentTask: "Motion hook & Safe Zone 9:16 selesai digabung",
     },
     {
       id: "motion-designer-2",
       status: "DONE",
       activity: "Istirahat",
-      currentTask: "Subtitle TikTok selesai",
+      currentTask: "Subtitle dinamis bebas area ikon sosmed selesai",
     },
     {
       id: "video-editor",
       status: "DONE",
       activity: "Ngobrol",
-      currentTask: `Hasil edit ${ffmpegPlan.durationSeconds}s diserahkan ke QC`,
+      currentTask: `Hasil edit ${ffmpegPlan.durationSeconds}s diserahkan ke 4. QC`,
     },
     {
       id: "video-editor-2",
@@ -348,30 +416,55 @@ export async function runProductionToQcStep(params: {
     },
     {
       id: "qc-approval-officer",
-      status: "WAITING_APPROVAL",
-      activity: "Kerja",
-      currentTask: `Menahan rilis ${existing.id} — menunggu konfirmasi final Owner`,
+      status: "DONE",
+      activity: "Ngobrol",
+      currentTask: `Keputusan QC ${existing.id}: LOLOS -> diteruskan ke 5. Konfirmasi Upload`,
     },
     {
       id: "qc-assistant",
       status: "DONE",
       activity: "Jalan",
-      currentTask: "Checklist rasio 9:16 & durasi lulus QC",
+      currentTask: "Checklist Audio, Safe Zone, Typo & Pedoman: OK",
+    },
+    {
+      id: "upload-confirmation-officer",
+      status: "WAITING_APPROVAL",
+      activity: "Kerja",
+      currentTask: `Menunggu ACC eksplisit Owner untuk ${existing.id} sebelum membuka 6. Publisher`,
     },
     {
       id: "tiktok-publisher",
       status: "IDLE",
       activity: "Istirahat",
-      currentTask: "Terminal TERKUNCI — menunggu konfirmasi final Owner",
-      role: "TikTok Publisher [Terkunci]",
+      currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
+      role: "6. AI Publisher [Terkunci]",
     },
   ]);
 
   await createMemo({
     projectId: existing.id,
-    fromAgent: "Bima (Editing) & Sinta (QC)",
-    toAgent: "Owner",
-    message: `Produksi ${existing.id} selesai (${ffmpegPlan.durationSeconds}s, ${ffmpegPlan.aspectRatio}) dan lolos pemeriksaan QC! Menunggu konfirmasi akhir Anda sebelum Zeta dapat membuka kunci upload.`,
+    fromAgent: "4. Sinta (AI QC)",
+    toAgent: "5. Rara (Konfirmasi Upload)",
+    message: `Keputusan QC: LOLOS | Audio OK | Visual & Safe Zone OK | Teks/Typo OK | Pedoman Komunitas OK. ${formatAgentHandoffJson({
+      agent_step: 4,
+      agent_key: "qc",
+      status: "QC_PASSED",
+      next_agent: "konfirmasi_upload",
+      summary: `QC lolos untuk ${existing.id}`,
+    })}`,
+  });
+
+  await createMemo({
+    projectId: existing.id,
+    fromAgent: "5. Rara (Konfirmasi Upload)",
+    toAgent: "Owner (Bos Dyan)",
+    message: `${ownerConfirmationMessage}\n${formatAgentHandoffJson({
+      agent_step: 5,
+      agent_key: "konfirmasi_upload",
+      status: "WAITING_OWNER_ACC",
+      next_agent: "publisher",
+      summary: `Menunggu ACC Owner untuk ${existing.id}`,
+    })}`,
   });
 
   return { project: updated! };

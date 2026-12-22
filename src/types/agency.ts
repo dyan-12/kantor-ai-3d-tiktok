@@ -105,6 +105,32 @@ export interface SocialConnectionSummary {
   webhookUrlPreview: string;
 }
 
+export interface AgentHandoffPacket {
+  agent_step: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  agent_key:
+    | "ceo"
+    | "pembuat_naskah"
+    | "suara_motion_edit"
+    | "qc"
+    | "konfirmasi_upload"
+    | "publisher"
+    | "analisa";
+  status: string;
+  next_agent: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface QcInspectionReport {
+  decision: "LOLOS" | "REVISI";
+  audio: "OK" | "Fail";
+  visualSafeZone: "OK" | "Fail";
+  textTypo: "OK" | "Fail";
+  communityGuidelines: "OK" | "Fail";
+  notes: string;
+  checkedAt: string;
+}
+
 export interface GeminiAnalysisPayload {
   targetInstruction: string;
   targetDurationSeconds?: number;
@@ -117,6 +143,10 @@ export interface GeminiAnalysisPayload {
   selectedIdeaId?: string;
   fullScript?: FullScriptPlan;
   ffmpegPlan?: FfmpegCutPlan;
+  qcReport?: QcInspectionReport;
+  ownerConfirmationMessage?: string;
+  recommendedPublishTime?: string;
+  agentHandoffs?: AgentHandoffPacket[];
   publishResults?: SocialPublishResult[];
   analyzedAt: string;
   mode: "gemini-api" | "local-fallback";
@@ -169,10 +199,21 @@ export interface PublishedVideoAnalysis {
   title: string;
   publishedAt: string;
   platforms: SocialPlatformId[];
+  windowLabel: "24 Jam" | "3 Hari" | "7 Hari";
+  views: number;
+  avgWatchTimeSec: number;
+  completionRatePct: number;
+  engagementCount: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  newFollowers: number;
   hookScore: number;
   seoScore: number;
   durationSeconds: number;
   engagementPotential: "Tinggi" | "Sedang" | "Perlu Optimasi";
+  diagnosis: string;
+  nextContentRecommendation: string;
   strengths: string[];
   improvements: string[];
   summary: string;

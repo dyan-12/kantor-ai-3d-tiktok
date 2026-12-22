@@ -937,9 +937,45 @@ export function ApprovalReportPanel({
               </h4>
             </div>
             <span className="text-[11px] font-medium text-slate-400">
-              Konfirmasi Akhir Owner
+              5. Konfirmasi Upload (Owner)
             </span>
           </div>
+
+          {/* 4. AI QC Checklist & 5. AI Konfirmasi Upload Greeting */}
+          {(project.geminiAnalysis?.qcReport ||
+            project.geminiAnalysis?.ownerConfirmationMessage) && (
+            <div className="mt-3.5 space-y-2.5">
+              {project.geminiAnalysis?.qcReport && (
+                <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/20 p-3 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-300">
+                      4. AI QC &mdash; Keputusan: {project.geminiAnalysis.qcReport.decision}
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-200">
+                      Audio {project.geminiAnalysis.qcReport.audio} | Safe Zone{" "}
+                      {project.geminiAnalysis.qcReport.visualSafeZone} | Typo{" "}
+                      {project.geminiAnalysis.qcReport.textTypo} | Pedoman{" "}
+                      {project.geminiAnalysis.qcReport.communityGuidelines}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-slate-300">
+                    {project.geminiAnalysis.qcReport.notes}
+                  </p>
+                </div>
+              )}
+
+              {project.geminiAnalysis?.ownerConfirmationMessage && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-3 text-[11px] text-amber-100">
+                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                    5. AI Konfirmasi Upload (Rara &mdash; Asisten Owner)
+                  </p>
+                  <pre className="whitespace-pre-wrap font-sans leading-relaxed text-amber-50">
+                    {project.geminiAnalysis.ownerConfirmationMessage}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Klip Video Mentah dari Galeri Manager */}
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
@@ -1638,6 +1674,32 @@ export function ApprovalReportPanel({
                 )}
             </div>
           )}
+
+          {project.geminiAnalysis?.agentHandoffs &&
+            project.geminiAnalysis.agentHandoffs.length > 0 && (
+              <details className="mt-4 rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-[11px]">
+                <summary className="cursor-pointer font-semibold text-slate-300 hover:text-sky-300">
+                  Protokol JSON Komunikasi Antar-Agen (1 &rarr; 7) &bull;{" "}
+                  {project.geminiAnalysis.agentHandoffs.length} Handoff
+                </summary>
+                <div className="mt-2 space-y-1.5 font-mono text-[10px] text-cyan-300">
+                  {project.geminiAnalysis.agentHandoffs.map((h, i) => (
+                    <div
+                      key={`${h.agent_step}-${i}`}
+                      className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-900 p-2"
+                    >
+                      {JSON.stringify({
+                        agent_step: h.agent_step,
+                        agent_key: h.agent_key,
+                        status: h.status,
+                        next_agent: h.next_agent,
+                        summary: h.summary,
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
         </div>
       )}
     </div>
