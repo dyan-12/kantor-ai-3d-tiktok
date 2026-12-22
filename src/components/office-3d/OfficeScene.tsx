@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Billboard, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -454,24 +454,84 @@ function paintTvChannel(
       ctx.fillRect(24 + i * 68, 156 - h, 42, h);
     });
   } else if (kind === "karaoke-lyrics") {
-    ctx.fillStyle = "#190b2e";
-    ctx.fillRect(0, 32, 320, 148);
-    ctx.fillStyle = "#f472b6";
-    ctx.fillText("RUANG KARAOKE • LIVE LYRICS", 12, 16);
-    const lyrics = [
-      "~ Menyala abangkuhh, konten FYP ~",
-      "~ Ide kreatif terus mengalir lancar ~",
-      "~ Agen AI Bg Dyan solid selalu ~",
-    ];
-    ctx.fillStyle = "#fde047";
-    ctx.font = "bold 16px sans-serif";
-    ctx.fillText(lyrics[tick % lyrics.length], 14, 68);
-    // Audio spectrum equalizer bars
+    // Authentic YouTube Karaoke Video Player screen
+    ctx.fillStyle = "#090614";
+    ctx.fillRect(0, 0, 320, 180);
+    // Subtle purple/cyan MV stage spotlights
+    const grad = ctx.createLinearGradient(0, 24, 320, 150);
+    grad.addColorStop(0, "#2e1065");
+    grad.addColorStop(0.5, "#111827");
+    grad.addColorStop(1, "#4c1d95");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 24, 320, 130);
+
+    // YouTube Top Header Bar
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.fillRect(0, 0, 320, 24);
+    // Red YouTube Play Badge
+    drawRoundedRect(ctx, 8, 5, 20, 14, 4);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(16, 8);
+    ctx.lineTo(22, 12);
+    ctx.lineTo(16, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.fillText("YouTube Karaoke • Agen AI Hits (4K)", 34, 12);
+
+    // Animated stage equalizer bars in background
     for (let i = 0; i < 16; i++) {
-      const h = 16 + Math.round(Math.abs(Math.sin(tick * 1.1 + i * 0.7)) * 55);
-      ctx.fillStyle = i % 2 === 0 ? "#e879f9" : "#38bdf8";
-      ctx.fillRect(18 + i * 18, 156 - h, 11, h);
+      const h = 10 + Math.round(Math.abs(Math.sin(tick * 1.1 + i * 0.7)) * 34);
+      ctx.fillStyle = i % 2 === 0 ? "rgba(232, 121, 249, 0.35)" : "rgba(56, 189, 248, 0.35)";
+      ctx.fillRect(14 + i * 19, 146 - h, 10, h);
     }
+
+    // Active YouTube Karaoke Lyrics (Top Active Sweeping Line + Next Line)
+    const verses = [
+      ["Menyala abangkuhh, kejar FYP hari ini", "Bersama Agen AI Bg Dyan solid selamanya"],
+      ["Ide kreatif mengalir deras tiada henti", "Riset naskah motion render sampai jadi"],
+      ["Dari ruang karaoke kita isi energi lagi", "Siap gaskeun upload konten paling trending"],
+    ];
+    const pair = verses[tick % verses.length];
+    ctx.textAlign = "center";
+    ctx.font = "bold 14px system-ui, sans-serif";
+    // Line 1: Golden yellow sung text with cyan wipe bar underneath
+    ctx.fillStyle = "#fde047";
+    ctx.fillText(pair[0], 160, 66, 296);
+    ctx.fillStyle = "#38bdf8";
+    const wipeW = 90 + ((tick % 3) * 85);
+    ctx.fillRect(30, 80, wipeW, 3);
+    // Line 2: Upcoming lyric line in crisp white
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.fillText(pair[1], 160, 104, 296);
+    ctx.textAlign = "left";
+
+    // YouTube Bottom Scrubber & Controls Bar
+    ctx.fillStyle = "rgba(2, 6, 23, 0.94)";
+    ctx.fillRect(0, 152, 320, 28);
+    // Track background
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(10, 156, 300, 3);
+    // Active red playhead track + red scrubber dot
+    const progW = 45 + ((tick * 42) % 245);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(10, 156, progW, 3);
+    ctx.beginPath();
+    ctx.arc(10 + progW, 157.5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Pause icon + Timestamp + CC / Fullscreen
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(12, 165, 3, 9);
+    ctx.fillRect(18, 165, 3, 9);
+    ctx.font = "10px monospace";
+    ctx.fillText(`1:${String(12 + (tick * 4) % 45).padStart(2, "0")} / 3:48`, 28, 170);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("CC  HD  [ ]", 246, 170);
   } else if (kind === "edit-queue") {
     ctx.fillStyle = "#fb923c";
     ctx.fillText("PEMBERITAHUAN KERJA • EDITING", 12, 16);
@@ -887,18 +947,13 @@ function PottedPlant({ position }: { position: [number, number, number] }) {
 function WaterDispenser({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.42, 0]} castShadow>
+      <mesh position={[0, 0.42, 0]}>
         <boxGeometry args={[0.32, 0.84, 0.32]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.35} />
       </mesh>
       <mesh position={[0, 1.0, 0]}>
-        <cylinderGeometry args={[0.13, 0.13, 0.36, 12]} />
-        <meshPhysicalMaterial
-          color="#bae6fd"
-          transparent
-          opacity={0.75}
-          roughness={0.1}
-        />
+        <cylinderGeometry args={[0.13, 0.13, 0.36, 10]} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.72} roughness={0.15} />
       </mesh>
     </group>
   );
@@ -987,7 +1042,7 @@ interface MotionAnimInput {
   coding: boolean;
 }
 
-function HumanAvatar({
+const HumanAvatar = memo(function HumanAvatar({
   agent,
   statusColor,
 }: {
@@ -1496,9 +1551,9 @@ function HumanAvatar({
       </group>
     </group>
   );
-}
+});
 
-function WorkstationFurniture({
+const WorkstationFurniture = memo(function WorkstationFurniture({
   spot,
   isLit,
   activeScreenTex,
@@ -1565,13 +1620,10 @@ function WorkstationFurniture({
             map={screenTex}
             emissive="#38bdf8"
             emissiveMap={screenTex}
-            emissiveIntensity={isLit ? 1.25 : 0}
+            emissiveIntensity={isLit ? 1.35 : 0}
             roughness={0.2}
           />
         </mesh>
-        {isLit && (
-          <pointLight position={[0, 0, -0.35]} intensity={0.45} distance={2.2} color="#7dd3fc" />
-        )}
       </group>
 
       <OfficeChairMesh position={[0, 0, 0]} />
@@ -1597,7 +1649,7 @@ function WorkstationFurniture({
       )}
     </group>
   );
-}
+});
 
 type RoamPhase =
   | "AT_SPOT"
@@ -1638,8 +1690,11 @@ interface RoamState {
   stridePhase: number;
   nextChangeAt: number;
   hasPendingMove: boolean;
+  stuckTicks?: number;
   queuedMove?: QueuedDestination;
 }
+
+const SCRATCH_TARGET = new THREE.Vector3();
 
 function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | null {
   if (Math.abs(pos.x) <= 1.6 || pos.z > 3.7) return null; // Already in corridor or front open balcony
@@ -1704,12 +1759,12 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
   for (const [id, spot] of Object.entries(WORK_SPOTS)) {
     if (spot.pose !== "desk") continue;
     const fl = floorBySpotId(id);
-    // Desk tabletop center sits 0.56m in front of chair (+Z local rotated by spot.rotationY)
+    // Desk tabletop box (0.56m in front of chair)
     const cx = spot.position[0] + Math.sin(spot.rotationY) * 0.56;
     const cz = spot.position[2] + Math.cos(spot.rotationY) * 0.56;
     const facingX = Math.abs(Math.sin(spot.rotationY)) > 0.5;
-    const halfX = facingX ? 0.52 : 0.86;
-    const halfZ = facingX ? 0.86 : 0.52;
+    const halfX = facingX ? 0.54 : 0.88;
+    const halfZ = facingX ? 0.88 : 0.54;
     boxes.push({
       floor: fl,
       minX: cx - halfX,
@@ -1717,29 +1772,56 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
       minZ: cz - halfZ,
       maxZ: cz + halfZ,
     });
+    // Desk office chair obstacle around spot.position so others don't clip through chairs!
+    boxes.push({
+      floor: fl,
+      minX: spot.position[0] - 0.42,
+      maxX: spot.position[0] + 0.42,
+      minZ: spot.position[2] - 0.42,
+      maxZ: spot.position[2] + 0.42,
+    });
   }
 
-  // Static tables, counters, sofas & stages
+  // Bar stools (L2) and Dining Chairs (L2)
+  for (const bx of [-5.05, -4.35, -3.65, -2.95]) {
+    boxes.push({ floor: 2, minX: bx - 0.34, maxX: bx + 0.34, minZ: 4.65, maxZ: 5.35 });
+  }
+  for (const dx of [3.8, 4.65, 5.5]) {
+    boxes.push({ floor: 2, minX: dx - 0.36, maxX: dx + 0.36, minZ: 4.2, maxZ: 4.88 });
+    boxes.push({ floor: 2, minX: dx - 0.36, maxX: dx + 0.36, minZ: 5.5, maxZ: 6.22 });
+  }
+
+  // Static tables, counters, sofas, speakers, arcade & dispensers
   boxes.push(
     // L3 Pingpong table [-6.4, -2.1]
     { floor: 3, minX: -7.25, maxX: -5.55, minZ: -2.75, maxZ: -1.45 },
+    // L3 Arcade cabinets
+    { floor: 3, minX: -7.95, maxX: -6.25, minZ: -6.25, maxZ: -5.35 },
     // L3 Gaming sofa [-6.8, 0.3]
-    { floor: 3, minX: -7.95, maxX: -5.65, minZ: -0.15, maxZ: 0.78 },
-    // L3 Karaoke sofa [4.95, -3.25]
-    { floor: 3, minX: 3.55, maxX: 6.35, minZ: -3.72, maxZ: -2.78 },
+    { floor: 3, minX: -8.0, maxX: -5.6, minZ: -0.18, maxZ: 0.82 },
+    // L3 Karaoke speakers + mic stand + sofa [4.95, -3.25]
+    { floor: 3, minX: 2.75, maxX: 3.55, minZ: -6.5, maxZ: -5.8 },
+    { floor: 3, minX: 6.35, maxX: 7.15, minZ: -6.5, maxZ: -5.8 },
+    { floor: 3, minX: 4.15, maxX: 4.65, minZ: -5.55, maxZ: -5.0 },
+    { floor: 3, minX: 3.5, maxX: 6.4, minZ: -3.76, maxZ: -2.74 },
     // L3 Front-right sofa [4.65, 5.1]
-    { floor: 3, minX: 3.25, maxX: 6.05, minZ: 4.65, maxZ: 5.58 },
+    { floor: 3, minX: 3.2, maxX: 6.1, minZ: 4.62, maxZ: 5.6 },
     // L2 Coffee counter [-4.0, 5.85]
-    { floor: 2, minX: -5.55, maxX: -2.45, minZ: 5.4, maxZ: 6.3 },
+    { floor: 2, minX: -5.6, maxX: -2.4, minZ: 5.38, maxZ: 6.32 },
     // L2 Coffee sofa [-6.85, 5.1]
-    { floor: 2, minX: -8.0, maxX: -5.7, minZ: 4.65, maxZ: 5.58 },
+    { floor: 2, minX: -8.05, maxX: -5.65, minZ: 4.62, maxZ: 5.6 },
     // L2 Dining table [4.65, 5.2]
-    { floor: 2, minX: 3.2, maxX: 6.1, minZ: 4.72, maxZ: 5.68 },
+    { floor: 2, minX: 3.15, maxX: 6.15, minZ: 4.7, maxZ: 5.7 },
     // L1 Reception desk [-5.2, 6.0]
-    { floor: 1, minX: -6.35, maxX: -4.05, minZ: 5.58, maxZ: 6.42 },
+    { floor: 1, minX: -6.38, maxX: -4.02, minZ: 5.55, maxZ: 6.45 },
     // L1 Front-right sofa [4.65, 5.1]
-    { floor: 1, minX: 3.25, maxX: 6.05, minZ: 4.65, maxZ: 5.58 }
+    { floor: 1, minX: 3.2, maxX: 6.1, minZ: 4.62, maxZ: 5.6 }
   );
+
+  // Water dispensers on floors 1, 2, 3 ([-2.1, y, 4.6])
+  for (const fl of [1, 2, 3]) {
+    boxes.push({ floor: fl, minX: -2.45, maxX: -1.75, minZ: 4.25, maxZ: 4.95 });
+  }
 
   return boxes;
 })();
@@ -2033,19 +2115,18 @@ function OfficeWorldSimulation({
     doorOpen: 0,
   });
 
-  // 1-second deterministic clock: drives 4s conversation rotation, 5s thought expiration & 28s pingpong match rotation
-  const [secTick, setSecTick] = useState(0);
+  // 5-second beat clock: drives 5s thought auto-hide, conversation rotation & 20s dynamic rotation (5x lighter than 1s!)
+  const [beatTick, setBeatTick] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setSecTick((prev) => (prev + 1) % 3600);
-    }, 1000);
+      setBeatTick((prev) => (prev + 1) % 720);
+    }, 5000);
     return () => window.clearInterval(timer);
   }, []);
 
-  const bubbleTick = Math.floor(secTick / 4);
-  // 20-second life cycle so employees dynamically rotate across desk work, pingpong, karaoke, coffee, sofas & walking!
-  const lifeRound = Math.floor(secTick / 20);
+  const bubbleTick = beatTick;
+  const lifeRound = Math.floor(beatTick / 4);
 
   const baseAssignments = useMemo(() => {
     const occupiedKeys = new Set<string>();
@@ -2591,90 +2672,54 @@ function OfficeWorldSimulation({
 
       let walkingNow = false;
 
-      // Active/waiting Pingpong players stay committed to their match so nobody is abandoned playing solo!
       const isIdleRoamer =
         item.agent.status === "IDLE" &&
-        item.agent.activity !== "Kerja" &&
+        item.effectiveActivity !== "Kerja" &&
         item.agent.id !== "tiktok-publisher" &&
         item.agent.id !== "ceo-orchestrator" &&
         item.gameRole !== "player" &&
         item.gameRole !== "waiting-opponent";
 
+      // Rather than pacing endlessly in place, roamers visit unoccupied seats/sofas across floors
       if (isIdleRoamer && roam.phase === "AT_SPOT" && t > roam.nextChangeAt) {
-        roam.nextChangeAt = t + 10 + Math.random() * 12;
-        const wantLiftTrip =
-          Math.random() < 0.35 &&
-          (item.agent.activity === "Jalan" ||
-            item.agent.activity === "Ngobrol" ||
-            item.agent.activity === "Ngopi" ||
-            item.agent.activity === "Main Game");
-
-        if (wantLiftTrip) {
-          const otherFloors = [1, 2, 3].filter((f) => f !== roam.currentFloor);
-          const nextFloor =
-            otherFloors[Math.floor(Math.random() * otherFloors.length)];
-          // Only pick non-game lounge/chat spots that NO other agent is occupying right now!
-          const spotsOnFloor = [
-            ...BREAK_SPOTS.Ngopi,
-            ...BREAK_SPOTS.Makan,
-            ...BREAK_SPOTS.Istirahat,
-            ...BREAK_SPOTS.Ngobrol,
-          ].filter((s) => {
-            if (s.floor !== nextFloor) return false;
-            return !Object.values(roamMapRef.current).some(
-              (other) =>
-                other !== roam &&
-                other.finalFloor === nextFloor &&
-                Math.hypot(
-                  other.finalPos.x - s.position[0],
-                  other.finalPos.z - s.position[2]
-                ) < 0.7
-            );
-          });
-          if (spotsOnFloor.length > 0) {
-            const dest =
-              spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
-            scheduleMove(
-              roam,
-              dest.position,
-              dest.floor,
-              dest.rotationY,
-              dest.pose,
-              dest.prop ?? "none",
-              Boolean(dest.watchTv)
-            );
-          }
-        } else if (
-          item.agent.activity === "Jalan" ||
-          item.agent.activity === "Ngobrol"
-        ) {
-          const flY = FLOOR_Y[roam.currentFloor];
-          const laneX = Math.random() > 0.5 ? 1.2 : -1.2;
-          const randZ =
-            Math.random() > 0.5
-              ? -2.2 + Math.random() * 2.4
-              : 3.1 + Math.random() * 3.0;
-          const spotTaken = Object.values(roamMapRef.current).some(
+        roam.nextChangeAt = t + 14 + Math.random() * 12;
+        const otherFloors = [1, 2, 3].filter((f) => f !== roam.currentFloor);
+        const nextFloor =
+          otherFloors[Math.floor(Math.random() * otherFloors.length)];
+        const spotsOnFloor = [
+          ...BREAK_SPOTS.Karaoke,
+          ...BREAK_SPOTS.Ngopi,
+          ...BREAK_SPOTS.Makan,
+          ...BREAK_SPOTS.Istirahat,
+        ].filter((s) => {
+          if (s.floor !== nextFloor) return false;
+          return !Object.values(roamMapRef.current).some(
             (other) =>
               other !== roam &&
-              other.finalFloor === roam.currentFloor &&
-              Math.hypot(other.finalPos.x - laneX, other.finalPos.z - randZ) < 0.7
+              other.finalFloor === nextFloor &&
+              Math.hypot(
+                other.finalPos.x - s.position[0],
+                other.finalPos.z - s.position[2]
+              ) < 0.7
           );
-          if (!spotTaken) {
-            scheduleMove(
-              roam,
-              [laneX, flY, randZ],
-              roam.currentFloor,
-              Math.random() * Math.PI * 2,
-              "standing",
-              item.agent.activity === "Ngobrol" && Math.random() > 0.5
-                ? "tablet"
-                : "none",
-              false
-            );
-          }
+        });
+        if (spotsOnFloor.length > 0 && Math.random() < 0.4) {
+          const dest =
+            spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
+          scheduleMove(
+            roam,
+            dest.position,
+            dest.floor,
+            dest.rotationY,
+            dest.pose,
+            dest.prop ?? "none",
+            Boolean(dest.watchTv)
+          );
         }
       }
+
+      const prevX = roam.pos.x;
+      const prevZ = roam.pos.z;
 
       if (roam.phase === "STANDING_UP") {
         walkingNow = false;
@@ -2688,16 +2733,16 @@ function OfficeWorldSimulation({
             roam.finalFloor
           );
           roam.hasPendingMove = false;
+          roam.stuckTicks = 0;
           roam.phase = "WALKING";
         }
       } else if (roam.phase === "WALKING") {
         const nextWp = roam.waypoints[0];
         if (!nextWp) {
           walkingNow = false;
+          roam.stuckTicks = 0;
           roam.phase = roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
         } else {
-          walkingNow = true;
-          roam.stridePhase += dt * 5.6;
           const dx = nextWp.pos.x - roam.pos.x;
           const dz = nextWp.pos.z - roam.pos.z;
           if (Math.hypot(dx, dz) > 0.04) {
@@ -2705,7 +2750,7 @@ function OfficeWorldSimulation({
           }
 
           const arrived = moveToward(roam.pos, nextWp.pos, WALK_SPEED * dt);
-          // Physical anti-clipping guard: walking pedestrians NEVER penetrate lift shaft OR desks/tables!
+          // Physical anti-clipping guard: never enter lift shaft OR desks/chairs/sofas/tables!
           if (
             nextWp.kind !== "board_lift" &&
             isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
@@ -2715,12 +2760,34 @@ function OfficeWorldSimulation({
           if (nextWp.kind !== "board_lift") {
             resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
           }
+
+          const movedStep = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
+          if (movedStep > 0.0007) {
+            walkingNow = true;
+            roam.stridePhase += dt * 5.6;
+            roam.stuckTicks = 0;
+          } else {
+            // Never animate walking legs while stationary! Unstick smoothly if deflected.
+            walkingNow = false;
+            roam.stuckTicks = (roam.stuckTicks ?? 0) + 1;
+            if ((roam.stuckTicks ?? 0) > 10) {
+              roam.stuckTicks = 0;
+              if (roam.waypoints.length > 1) {
+                roam.waypoints.shift();
+              } else {
+                roam.pos.copy(roam.finalPos);
+                roam.phase =
+                  roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
+              }
+            }
+          }
+
           if (arrived) {
             roam.waypoints.shift();
+            roam.stuckTicks = 0;
             if (nextWp.kind === "board_lift") {
-              // Strictly ONLY board lift if going to a DIFFERENT floor!
               if (roam.finalFloor !== roam.currentFloor) {
-                roam.rotY = Math.PI; // face elevator door at z = 1.6
+                roam.rotY = Math.PI;
                 roam.phase = "WAITING_LIFT";
               } else {
                 roam.waypoints = buildDoorAwarePath(
@@ -2738,7 +2805,6 @@ function OfficeWorldSimulation({
         }
       } else if (roam.phase === "WAITING_LIFT") {
         walkingNow = false;
-        // Defensive guard: never board lift unless destination floor differs
         if (roam.finalFloor === roam.currentFloor) {
           lift.passengers = lift.passengers.filter((p) => p.id !== id);
           roam.waypoints = buildDoorAwarePath(
@@ -2753,15 +2819,12 @@ function OfficeWorldSimulation({
           if (myPassenger && lift.status === "BOARDING" && lift.doorFloor === roam.currentFloor) {
             const [sx, sz] =
               ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx] ?? [0, 0];
-            const cabinSlot = new THREE.Vector3(
-              sx,
-              FLOOR_Y[roam.currentFloor],
-              1.6 + sz
-            );
-            walkingNow = true;
-            roam.stridePhase += dt * 5.2;
+            SCRATCH_TARGET.set(sx, FLOOR_Y[roam.currentFloor], 1.6 + sz);
             roam.rotY = Math.PI;
-            const inLift = moveToward(roam.pos, cabinSlot, WALK_SPEED * dt);
+            const inLift = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+            const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
+            walkingNow = stepMoved > 0.0007;
+            if (walkingNow) roam.stridePhase += dt * 5.2;
             if (inLift) {
               walkingNow = false;
               roam.rotY = 0;
@@ -2769,7 +2832,6 @@ function OfficeWorldSimulation({
               roam.phase = "ON_LIFT";
             }
           } else {
-            // Stand orderly in assigned queue slot outside lift door so waiters don't stack
             let waitRank = 0;
             for (const [wid, wr] of Object.entries(roamMapRef.current)) {
               if (wid === id) break;
@@ -2779,11 +2841,12 @@ function OfficeWorldSimulation({
             }
             const [wx, wz] =
               ELEVATOR_WAIT_SLOTS[waitRank % ELEVATOR_WAIT_SLOTS.length];
-            const waitPos = new THREE.Vector3(wx, FLOOR_Y[roam.currentFloor], wz);
-            if (Math.hypot(roam.pos.x - wx, roam.pos.z - wz) > 0.08) {
-              walkingNow = true;
-              roam.stridePhase += dt * 4.2;
-              moveToward(roam.pos, waitPos, WALK_SPEED * dt);
+            if (Math.hypot(roam.pos.x - wx, roam.pos.z - wz) > 0.14) {
+              SCRATCH_TARGET.set(wx, FLOOR_Y[roam.currentFloor], wz);
+              moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+              const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
+              walkingNow = stepMoved > 0.0007;
+              if (walkingNow) roam.stridePhase += dt * 4.2;
             }
             roam.rotY = Math.PI;
           }
@@ -2809,15 +2872,12 @@ function OfficeWorldSimulation({
         const slotX = myPassenger
           ? ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx][0] * 0.65
           : 0;
-        const doorOutside = new THREE.Vector3(
-          slotX,
-          FLOOR_Y[roam.currentFloor],
-          2.95
-        );
-        walkingNow = true;
-        roam.stridePhase += dt * 5.2;
+        SCRATCH_TARGET.set(slotX, FLOOR_Y[roam.currentFloor], 2.95);
         roam.rotY = 0;
-        const exited = moveToward(roam.pos, doorOutside, WALK_SPEED * dt);
+        const exited = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+        const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
+        walkingNow = stepMoved > 0.0007;
+        if (walkingNow) roam.stridePhase += dt * 5.2;
         if (exited) {
           walkingNow = false;
           lift.passengers = lift.passengers.filter((p) => p.id !== id);
@@ -2967,9 +3027,8 @@ function OfficeWorldSimulation({
       }
     }
 
-    // Silent thoughts (working/coding, resting, walking): show for 5 seconds, then disappear!
-    const cycleSec = (secTick + idx * 5) % 18;
-    if (cycleSec >= 5) {
+    // Silent thoughts (working/coding, resting, walking): show for 1 beat (5 seconds), then vanish!
+    if ((beatTick + idx) % 4 !== 0) {
       return {};
     }
 
@@ -3042,18 +3101,18 @@ function OfficeWorldSimulation({
 
       {/* Central Glass Elevator Shaft (5-person capacity) + Sliding Doors on Every Floor */}
       <group position={[0, 0, 1.6]}>
-        {/* Glass side & back walls of shaft (open front z=+0.92 has sliding doors) */}
+        {/* Glass side & back walls of shaft (lightweight transparent StandardMaterial for smooth FPS) */}
         <mesh position={[-0.92, 4.8, 0]}>
           <boxGeometry args={[0.04, 9.6, 1.84]} />
-          <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
+          <meshStandardMaterial color="#a5f3fc" transparent opacity={0.2} roughness={0.18} />
         </mesh>
         <mesh position={[0.92, 4.8, 0]}>
           <boxGeometry args={[0.04, 9.6, 1.84]} />
-          <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
+          <meshStandardMaterial color="#a5f3fc" transparent opacity={0.2} roughness={0.18} />
         </mesh>
         <mesh position={[0, 4.8, -0.92]}>
           <boxGeometry args={[1.84, 9.6, 0.04]} />
-          <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
+          <meshStandardMaterial color="#a5f3fc" transparent opacity={0.2} roughness={0.18} />
         </mesh>
         {[
           [-0.9, 4.8, -0.9],
@@ -3080,11 +3139,11 @@ function OfficeWorldSimulation({
               position={[-0.42, 1.15, 0]}
             >
               <boxGeometry args={[0.84, 2.25, 0.04]} />
-              <meshPhysicalMaterial
+              <meshStandardMaterial
                 color="#7dd3fc"
                 transparent
-                opacity={0.42}
-                roughness={0.1}
+                opacity={0.36}
+                roughness={0.18}
               />
             </mesh>
             <mesh
@@ -3097,11 +3156,11 @@ function OfficeWorldSimulation({
               position={[0.42, 1.15, 0]}
             >
               <boxGeometry args={[0.84, 2.25, 0.04]} />
-              <meshPhysicalMaterial
+              <meshStandardMaterial
                 color="#7dd3fc"
                 transparent
-                opacity={0.42}
-                roughness={0.1}
+                opacity={0.36}
+                roughness={0.18}
               />
             </mesh>
           </group>
@@ -3139,11 +3198,11 @@ function OfficeWorldSimulation({
           {/* Door Frame + Glass Panel pivoting from hinge z = door.z - 0.55 */}
           <mesh position={[0, 1.15, 0.55]}>
             <boxGeometry args={[0.05, 2.25, 1.1]} />
-            <meshPhysicalMaterial
+            <meshStandardMaterial
               color="#7dd3fc"
               transparent
-              opacity={0.38}
-              roughness={0.1}
+              opacity={0.34}
+              roughness={0.18}
             />
           </mesh>
           {/* Door Handle */}
@@ -3277,14 +3336,14 @@ function PartitionWithDoorways({
       {segments.map((seg, i) => (
         <mesh key={i} position={[x, y + 1.35, seg.zCenter]}>
           <boxGeometry args={[0.06, 2.7, seg.length]} />
-          <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.22} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.2} roughness={0.18} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function FloorDeck({
+const FloorDeck = memo(function FloorDeck({
   y,
   label,
   accent,
@@ -3301,7 +3360,7 @@ function FloorDeck({
 }) {
   return (
     <group position={[0, y, 0]}>
-      <mesh position={[0, -0.1, 0]} receiveShadow castShadow>
+      <mesh position={[0, -0.1, 0]} receiveShadow>
         <boxGeometry args={[16.8, 0.2, 13.6]} />
         <meshStandardMaterial color="#161f3b" roughness={0.65} metalness={0.15} />
       </mesh>
@@ -3323,11 +3382,11 @@ function FloorDeck({
       </mesh>
       <mesh position={[-8.35, 1.45, 0]}>
         <boxGeometry args={[0.1, 2.9, 13.4]} />
-        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.16} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.15} roughness={0.2} />
       </mesh>
       <mesh position={[8.35, 1.45, 0]}>
         <boxGeometry args={[0.1, 2.9, 13.4]} />
-        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.16} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.15} roughness={0.2} />
       </mesh>
 
       {/* Corridor Glass Partitions WITH REAL DOORWAYS */}
@@ -3336,11 +3395,11 @@ function FloorDeck({
 
       <mesh position={[-4.95, 1.0, 3.7]}>
         <boxGeometry args={[6.6, 2.0, 0.06]} />
-        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.22} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.2} roughness={0.2} />
       </mesh>
       <mesh position={[4.95, 1.0, 3.7]}>
         <boxGeometry args={[6.6, 2.0, 0.06]} />
-        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.22} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.2} roughness={0.2} />
       </mesh>
 
       <TextPillBillboard
@@ -3359,7 +3418,7 @@ function FloorDeck({
       <WaterDispenser position={[-2.1, 0, 4.6]} />
     </group>
   );
-}
+});
 
 function OfficeBuilding3D({
   onSelectRoom,
@@ -3373,7 +3432,7 @@ function OfficeBuilding3D({
   useEffect(() => {
     const timer = window.setInterval(() => {
       setTvTick((prev) => (prev + 1) % 100);
-    }, 1800);
+    }, 3500);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -3451,7 +3510,7 @@ function OfficeBuilding3D({
       {/* Glass Divider between Ruang Karaoke and Studio Suara */}
       <mesh position={[4.95, 7.75, -2.1]}>
         <boxGeometry args={[6.6, 2.7, 0.06]} />
-        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.24} />
+        <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} roughness={0.2} />
       </mesh>
       {/* Two Tall Party Speakers flanking the Karaoke TV */}
       {[3.15, 6.75].map((sx, idx) => (
@@ -3510,11 +3569,11 @@ function OfficeBuilding3D({
       </mesh>
       <mesh position={[-4.85, 7.8, -3.55]}>
         <boxGeometry args={[0.08, 2.75, 5.8]} />
-        <meshPhysicalMaterial color="#475569" transparent opacity={0.62} roughness={0.65} />
+        <meshStandardMaterial color="#475569" transparent opacity={0.6} roughness={0.65} />
       </mesh>
       <mesh position={[-3.25, 7.8, -0.65]}>
         <boxGeometry args={[3.2, 2.75, 0.08]} />
-        <meshPhysicalMaterial color="#475569" transparent opacity={0.62} roughness={0.65} />
+        <meshStandardMaterial color="#475569" transparent opacity={0.6} roughness={0.65} />
       </mesh>
       <mesh position={[-3.25, 7.65, -0.6]}>
         <boxGeometry args={[3.22, 0.9, 0.02]} />
@@ -3845,19 +3904,19 @@ export default function OfficeScene({
 
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 14.4, 21.0], fov: 40 }}
       >
         <color attach="background" args={["#070b14"]} />
         <fog attach="fog" args={["#070b14", 30, 62]} />
 
-        <ambientLight intensity={0.85} />
+        <ambientLight intensity={0.9} />
         <directionalLight
           position={[10, 24, 18]}
           intensity={1.35}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={512}
+          shadow-mapSize-height={512}
         />
         <pointLight position={[-4, 8.6, 0]} intensity={0.9} color="#c084fc" />
         <pointLight position={[0, 5.4, 2]} intensity={0.8} color="#fef3c7" />
