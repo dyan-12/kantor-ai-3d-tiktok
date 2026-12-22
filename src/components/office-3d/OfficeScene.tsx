@@ -2126,7 +2126,9 @@ function OfficeWorldSimulation({
   }, []);
 
   const bubbleTick = beatTick;
-  const lifeRound = Math.floor(beatTick / 4);
+  // Staggered boredom rotation: ~90 seconds (18 beats * 5s) per activity per person,
+  // offset by idx * 5 so only 1-2 bored employees rotate at a time (never all at once!).
+  const matchBeat = Math.floor(beatTick / 16);
 
   const baseAssignments = useMemo(() => {
     const occupiedKeys = new Set<string>();
@@ -2170,11 +2172,8 @@ function OfficeWorldSimulation({
       };
     };
 
-    // Determine dynamic live activity per IDLE employee so nobody stays stuck forever:
-    // - Pingpong continuously keeps 2v2 players rotating with waiting spectators!
-    // - Workspace desks always have coding staff even when IDLE (with lit IDE computers!)
-    // - Others smoothly take turns visiting Karaoke, Coffee Bar, Dining, Sofas, and Walking
     const effectiveActivityById: Record<string, AgentActivity> = {};
+    const personalRoundById: Record<string, number> = {};
     const ROUND_SLOTS: AgentActivity[] = [
       "Main Game", // 0: pingpong / game room
       "Main Game", // 1: pingpong / spectators
@@ -2185,12 +2184,13 @@ function OfficeWorldSimulation({
       "Ngopi",     // 6: L2 coffee bar storytelling
       "Makan",     // 7: L2 dining table
       "Istirahat", // 8: 3-seater sofas
-      "Ngobrol",   // 9: walking & chatting across floors
+      "Ngobrol",   // 9: corridor chat / lounge
     ];
 
     agents.forEach((agent, idx) => {
       if (agent.status !== "IDLE") {
         effectiveActivityById[agent.id] = "Kerja";
+        personalRoundById[agent.id] = 0;
         return;
       }
       if (
@@ -2199,19 +2199,22 @@ function OfficeWorldSimulation({
         agent.id === "lobby-admin"
       ) {
         effectiveActivityById[agent.id] = agent.activity;
+        personalRoundById[agent.id] = 0;
         return;
       }
       const workSpot = WORK_SPOTS[agent.id];
-      const baseIndex = (idx * 3 + lifeRound) % ROUND_SLOTS.length;
+      // Each individual stays ~90 seconds in their chosen spot before getting bored 1-by-1
+      const personalRound = Math.floor((beatTick + idx * 5) / 18);
+      personalRoundById[agent.id] = personalRound;
+      const baseIndex = (idx * 3 + personalRound) % ROUND_SLOTS.length;
       let nextAct = ROUND_SLOTS[baseIndex];
-      // Operational lounge staff without desk should stay in lounge/game/karaoke/walk cycle
       if (workSpot && workSpot.pose !== "desk" && nextAct === "Kerja") {
         nextAct = idx % 2 === 0 ? "Karaoke" : "Ngobrol";
       }
       effectiveActivityById[agent.id] = nextAct;
     });
 
-    // 1. Pre-claim all active desk/fixed spots (including IDLE employees currently sitting at workspace desks coding!)
+    // 1. Pre-claim all active desk/fixed spots
     for (const agent of agents) {
       const workSpot = WORK_SPOTS[agent.id];
       if (!workSpot) continue;
@@ -2252,9 +2255,10 @@ function OfficeWorldSimulation({
       const isDoubles = gameCandidates.length >= 4;
       const activeSlots = isDoubles ? PINGPONG_2V2_SLOTS : PINGPONG_1V1_SLOTS;
       const activeCount = activeSlots.length;
+      // Rotate only 1 challenger slot every ~80 seconds so the match keeps flowing naturally
       const offset =
         gameCandidates.length > activeCount
-          ? (lifeRound * 2) % gameCandidates.length
+          ? matchBeat % gameCandidates.length
           : 0;
 
       const rotated = gameCandidates.map(
@@ -2275,9 +2279,10 @@ function OfficeWorldSimulation({
       });
     }
 
-    // 3. Assign every remaining employee strictly to an unoccupied spot (zero overlap!)
+    // 3. Assign every remaining employee strictly to an unoccupied spot (only shifting when THAT agent rotates!)
     return agents.map((agent, agentIdx) => {
       const effAct = effectiveActivityById[agent.id] ?? agent.activity;
+      const pRound = personalRoundById[agent.id] ?? 0;
       const workSpot = WORK_SPOTS[agent.id] ?? {
         position: [0, 0, 0] as [number, number, number],
         rotationY: 0,
@@ -2313,8 +2318,8 @@ function OfficeWorldSimulation({
 
       if (useBreakArea) {
         const chosen =
-          claimSpot(BREAK_SPOTS[effAct], agentIdx + lifeRound) ??
-          pickUniqueSpareSpot(agent.floor, agentIdx + lifeRound);
+          claimSpot(BREAK_SPOTS[effAct], agentIdx + pRound) ??
+          pickUniqueSpareSpot(agent.floor, agentIdx + pRound);
         return {
           agent,
           effectiveActivity: effAct,
@@ -2342,7 +2347,7 @@ function OfficeWorldSimulation({
         gameRole: undefined,
       };
     });
-  }, [agents, lifeRound]);
+  }, [agents, beatTick, matchBeat]);
 
   function scheduleMove(
     roam: RoamState,
@@ -2672,52 +2677,6 @@ function OfficeWorldSimulation({
 
       let walkingNow = false;
 
-      const isIdleRoamer =
-        item.agent.status === "IDLE" &&
-        item.effectiveActivity !== "Kerja" &&
-        item.agent.id !== "tiktok-publisher" &&
-        item.agent.id !== "ceo-orchestrator" &&
-        item.gameRole !== "player" &&
-        item.gameRole !== "waiting-opponent";
-
-      // Rather than pacing endlessly in place, roamers visit unoccupied seats/sofas across floors
-      if (isIdleRoamer && roam.phase === "AT_SPOT" && t > roam.nextChangeAt) {
-        roam.nextChangeAt = t + 14 + Math.random() * 12;
-        const otherFloors = [1, 2, 3].filter((f) => f !== roam.currentFloor);
-        const nextFloor =
-          otherFloors[Math.floor(Math.random() * otherFloors.length)];
-        const spotsOnFloor = [
-          ...BREAK_SPOTS.Karaoke,
-          ...BREAK_SPOTS.Ngopi,
-          ...BREAK_SPOTS.Makan,
-          ...BREAK_SPOTS.Istirahat,
-        ].filter((s) => {
-          if (s.floor !== nextFloor) return false;
-          return !Object.values(roamMapRef.current).some(
-            (other) =>
-              other !== roam &&
-              other.finalFloor === nextFloor &&
-              Math.hypot(
-                other.finalPos.x - s.position[0],
-                other.finalPos.z - s.position[2]
-              ) < 0.7
-          );
-        });
-        if (spotsOnFloor.length > 0 && Math.random() < 0.4) {
-          const dest =
-            spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
-          scheduleMove(
-            roam,
-            dest.position,
-            dest.floor,
-            dest.rotationY,
-            dest.pose,
-            dest.prop ?? "none",
-            Boolean(dest.watchTv)
-          );
-        }
-      }
-
       const prevX = roam.pos.x;
       const prevZ = roam.pos.z;
 
@@ -2745,12 +2704,12 @@ function OfficeWorldSimulation({
         } else {
           const dx = nextWp.pos.x - roam.pos.x;
           const dz = nextWp.pos.z - roam.pos.z;
-          if (Math.hypot(dx, dz) > 0.04) {
+          const distBefore = Math.hypot(dx, dz);
+          if (distBefore > 0.04) {
             roam.rotY = Math.atan2(dx, dz);
           }
 
           const arrived = moveToward(roam.pos, nextWp.pos, WALK_SPEED * dt);
-          // Physical anti-clipping guard: never enter lift shaft OR desks/chairs/sofas/tables!
           if (
             nextWp.kind !== "board_lift" &&
             isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
@@ -2761,16 +2720,19 @@ function OfficeWorldSimulation({
             resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
           }
 
-          const movedStep = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
-          if (movedStep > 0.0007) {
+          const distAfter = Math.hypot(
+            nextWp.pos.x - roam.pos.x,
+            nextWp.pos.z - roam.pos.z
+          );
+          // Only animate legs when genuinely making net forward progress toward the waypoint!
+          if (distBefore - distAfter > 0.0005) {
             walkingNow = true;
             roam.stridePhase += dt * 5.6;
             roam.stuckTicks = 0;
           } else {
-            // Never animate walking legs while stationary! Unstick smoothly if deflected.
             walkingNow = false;
             roam.stuckTicks = (roam.stuckTicks ?? 0) + 1;
-            if ((roam.stuckTicks ?? 0) > 10) {
+            if ((roam.stuckTicks ?? 0) > 6) {
               roam.stuckTicks = 0;
               if (roam.waypoints.length > 1) {
                 roam.waypoints.shift();
@@ -2832,16 +2794,21 @@ function OfficeWorldSimulation({
               roam.phase = "ON_LIFT";
             }
           } else {
-            let waitRank = 0;
-            for (const [wid, wr] of Object.entries(roamMapRef.current)) {
-              if (wid === id) break;
-              if (wr.phase === "WAITING_LIFT" && wr.currentFloor === roam.currentFloor) {
-                waitRank += 1;
+            // Stand calmly in line without shifting/walking in place once inside the wait zone
+            const alreadyAtWaitZone =
+              roam.pos.z > 2.75 &&
+              roam.pos.z < 3.6 &&
+              Math.abs(roam.pos.x) < 0.85;
+            if (!alreadyAtWaitZone) {
+              let waitRank = 0;
+              for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+                if (wid === id) break;
+                if (wr.phase === "WAITING_LIFT" && wr.currentFloor === roam.currentFloor) {
+                  waitRank += 1;
+                }
               }
-            }
-            const [wx, wz] =
-              ELEVATOR_WAIT_SLOTS[waitRank % ELEVATOR_WAIT_SLOTS.length];
-            if (Math.hypot(roam.pos.x - wx, roam.pos.z - wz) > 0.14) {
+              const [wx, wz] =
+                ELEVATOR_WAIT_SLOTS[waitRank % ELEVATOR_WAIT_SLOTS.length];
               SCRATCH_TARGET.set(wx, FLOOR_Y[roam.currentFloor], wz);
               moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
               const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
