@@ -1,6 +1,6 @@
 import type { AgentRecord } from "@/types/agency";
 
-// 31 Karyawan (minimal 3 - maksimal 5 per divisi) dengan variasi penampilan realistis
+// 34 Karyawan (minimal 3 - maksimal 5 per divisi) dengan variasi penampilan realistis
 export const DEFAULT_AGENTS: AgentRecord[] = [
   // =========================================================================
   // DIVISI EKSEKUTIF & STRATEGI (3 Orang) — Lantai 3 (CEO di Ruang Privasi)
@@ -362,6 +362,67 @@ export const DEFAULT_AGENTS: AgentRecord[] = [
     shirtColor: "#38bdf8",
     systemPrompt:
       "Anda adalah Audience Analyst yang memetakan pain-point audiens TikTok.",
+  },
+
+  // =========================================================================
+  // DIVISI ANALISA & EVALUASI MEDSOS (3 Orang) — Lantai 1 Sayap Kiri
+  // =========================================================================
+  {
+    id: "social-analyst-1",
+    name: "Nando",
+    role: "Lead Divisi Analisa",
+    division: "Analisa & Evaluasi",
+    floor: 1,
+    room: "Riset & Analisis",
+    status: "IDLE",
+    activity: "Kerja",
+    currentTask: "Memantau performa video terpublish di TikTok, FB & IG",
+    gender: "male",
+    hairStyle: "short",
+    hasGlasses: true,
+    hasIdCard: true,
+    accessory: "none",
+    shirtColor: "#0891b2",
+    systemPrompt:
+      "Anda adalah Lead Divisi Analisa. Setelah video dipublish ke medsos, Anda mengevaluasi kekuatan hook, SEO, estimasi retensi, dan menyusun laporan analisa harian.",
+  },
+  {
+    id: "social-analyst-2",
+    name: "Caca",
+    role: "Analisa Retensi & View",
+    division: "Analisa & Evaluasi",
+    floor: 1,
+    room: "Riset & Analisis",
+    status: "IDLE",
+    activity: "Istirahat",
+    currentTask: "Menyiapkan metrik performa harian lintas platform medsos",
+    gender: "female",
+    hairStyle: "hijab",
+    hasGlasses: false,
+    hasIdCard: true,
+    accessory: "none",
+    shirtColor: "#06b6d4",
+    systemPrompt:
+      "Anda adalah Analis Retensi & View di Divisi Analisa yang mengecek durasi tonton dan faktor viral konten setelah publish.",
+  },
+  {
+    id: "social-analyst-3",
+    name: "Fikri",
+    role: "Pelaporan Harian AI",
+    division: "Analisa & Evaluasi",
+    floor: 1,
+    room: "Riset & Analisis",
+    status: "IDLE",
+    activity: "Ngopi",
+    currentTask: "Menyusun rekap laporan analisa harian untuk Owner Bos Dyan",
+    gender: "male",
+    hairStyle: "short",
+    hasGlasses: true,
+    hasIdCard: true,
+    accessory: "headset",
+    shirtColor: "#0e7490",
+    systemPrompt:
+      "Anda adalah Spesialis Pelaporan Harian di Divisi Analisa yang merangkum laporan performa konten setiap hari.",
   },
 
   // =========================================================================

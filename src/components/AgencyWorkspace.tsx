@@ -37,6 +37,7 @@ import type {
   AgentGender,
   AgentHairStyle,
   AgentRecord,
+  DailyAnalyticsReport,
   OfficeMemoRecord,
   ProjectStatus,
   SocialConnectionSummary,
@@ -49,6 +50,7 @@ import type {
   RoomId,
 } from "./office-3d/OfficeScene";
 import { AccountSettingsModal } from "./AccountSettingsModal";
+import { AnalyticsReportPanel } from "./AnalyticsReportPanel";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
 import { CharacterEditorModal } from "./CharacterEditorModal";
@@ -60,7 +62,7 @@ const OfficeScene = dynamic(() => import("./office-3d/OfficeScene"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full min-h-[340px] sm:min-h-[480px] items-center justify-center rounded-xl border border-slate-800 bg-[#070b14] text-xs text-slate-400">
-      Memuat Kantor 3D Isometrik (3 Lantai &bull; 31 Karyawan)...
+      Memuat Kantor 3D Isometrik (3 Lantai &bull; 34 Karyawan)...
     </div>
   ),
 });
@@ -148,6 +150,7 @@ export function AgencyWorkspace() {
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
+  const [dailyReports, setDailyReports] = useState<DailyAnalyticsReport[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<"3d" | "reports" | "team">("3d");
 
@@ -205,6 +208,19 @@ export function AgencyWorkspace() {
             summary?: SocialConnectionSummary;
           };
           if (active && sData.summary) setSocialSummary(sData.summary);
+        }
+      } catch {
+        // non-blocking
+      }
+      try {
+        const aRes = await fetch("/api/analytics/daily", { cache: "no-store" });
+        if (aRes.ok) {
+          const aData = (await aRes.json()) as {
+            reports?: DailyAnalyticsReport[];
+          };
+          if (active && Array.isArray(aData.reports)) {
+            setDailyReports(aData.reports);
+          }
         }
       } catch {
         // non-blocking
@@ -623,22 +639,66 @@ export function AgencyWorkspace() {
       );
       const pubRes = await fetch(`/api/projects/${projectId}/publish`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(geminiKey ? { "x-gemini-api-key": geminiKey } : {}),
+        },
         body: JSON.stringify({ platforms }),
       });
-      const pubData = (await pubRes.json()) as { error?: string };
+      const pubData = (await pubRes.json()) as {
+        error?: string;
+        dailyReport?: DailyAnalyticsReport;
+      };
       if (!pubRes.ok) {
         throw new Error(pubData.error || "Gagal mengeksekusi Publisher.");
+      }
+
+      if (pubData.dailyReport) {
+        const fresh = pubData.dailyReport;
+        setDailyReports((prev) => [
+          fresh,
+          ...prev.filter((r) => r.dateKey !== fresh.dateKey),
+        ]);
       }
 
       await fetchSnapshot(false);
       setToast({
         type: "success",
-        text: "Disetujui Owner! Publisher terbuka dan hasil distribusi tersedia di panel laporan.",
+        text: "Disetujui Owner! Publisher selesai & Divisi Analisa telah memperbarui Laporan Harian.",
       });
     } finally {
       setBusyStage(null);
     }
+  }
+
+  async function handleRefreshDailyReport() {
+    const res = await fetch("/api/analytics/daily", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(geminiKey ? { "x-gemini-api-key": geminiKey } : {}),
+      },
+      body: JSON.stringify({ model: geminiModel }),
+    });
+    const data = (await res.json()) as {
+      reports?: DailyAnalyticsReport[];
+      error?: string;
+    };
+    if (!res.ok) {
+      setToast({
+        type: "error",
+        text: data.error || "Gagal memperbarui laporan harian Divisi Analisa.",
+      });
+      return;
+    }
+    if (Array.isArray(data.reports)) {
+      setDailyReports(data.reports);
+    }
+    await fetchSnapshot(false);
+    setToast({
+      type: "success",
+      text: "Laporan Harian Divisi Analisa berhasil diperbarui!",
+    });
   }
 
   async function handleRequestRevision(projectId: string, notes: string) {
@@ -807,7 +867,7 @@ export function AgencyWorkspace() {
                 </span>
                 <span className="hidden sm:inline">&bull;</span>
                 <span className="hidden text-slate-300 sm:inline">
-                  3 Lantai &bull; {snapshot?.agents.length ?? 31} Karyawan
+                  3 Lantai &bull; {snapshot?.agents.length ?? 34} Karyawan
                 </span>
               </div>
             </div>
@@ -1422,6 +1482,13 @@ export function AgencyWorkspace() {
                 onRunPipeline={runPipelineForProject}
               />
             )}
+
+            {/* Divisi Analisa — Laporan Analisa Harian Video Medsos */}
+            <AnalyticsReportPanel
+              reports={dailyReports}
+              readOnly={isGuest}
+              onRefreshReport={handleRefreshDailyReport}
+            />
           </div>
         </div>
       </main>

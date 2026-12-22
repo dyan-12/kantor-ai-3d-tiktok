@@ -38,6 +38,7 @@ yarn-error.log*
 .local-agency-db.json
 .local-auth-db.json
 .local-social-db.json
+.local-analytics-db.json
 /public/uploads/*
 !/public/uploads/.gitkeep
 
@@ -47,3 +48,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+.env*

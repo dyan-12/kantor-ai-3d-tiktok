@@ -123,6 +123,9 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "research-analyst-2": { position: [-3.9, 0, -2.8], rotationY: 0, pose: "desk" },
   "research-analyst-3": { position: [-6.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
   "research-analyst-4": { position: [-3.9, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "social-analyst-1": { position: [-3.9, 0, 2.0], rotationY: 0, pose: "desk" },
+  "social-analyst-2": { position: [-6.4, 0, 2.0], rotationY: Math.PI, pose: "desk" },
+  "social-analyst-3": { position: [-5.15, 0, -4.9], rotationY: 0, pose: "desk" },
   "script-copywriter": { position: [3.9, 0, -2.8], rotationY: 0, pose: "desk" },
   "script-copywriter-2": { position: [6.4, 0, -2.8], rotationY: 0, pose: "desk" },
   "seo-specialist-1": { position: [3.9, 0, -0.4], rotationY: Math.PI, pose: "desk" },
@@ -3782,7 +3785,7 @@ function OfficeWorldSimulation({
               }}
             >
               {(isSelected || isHighlighted || agent.status !== "IDLE") && (
-                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.062, 0]}>
                   <ringGeometry args={[0.52, isSelected ? 0.72 : 0.65, 24]} />
                   <meshStandardMaterial
                     color={
@@ -3795,6 +3798,9 @@ function OfficeWorldSimulation({
                     emissive={isSelected ? "#0284c7" : statusColor}
                     emissiveIntensity={1.1}
                     side={THREE.DoubleSide}
+                    polygonOffset
+                    polygonOffsetFactor={-6}
+                    polygonOffsetUnits={-6}
                   />
                 </mesh>
               )}
@@ -3882,11 +3888,11 @@ const FloorDeck = memo(function FloorDeck({
   const floorNum: 1 | 2 | 3 = y === 0 ? 1 : y < 4 ? 2 : 3;
   return (
     <group position={[0, y, 0]}>
-      <mesh position={[0, -0.1, 0]} receiveShadow>
+      <mesh position={[0, -0.125, 0]} receiveShadow>
         <boxGeometry args={[18.4, 0.2, 13.6]} />
         <meshStandardMaterial color="#161f3b" roughness={0.65} metalness={0.15} />
       </mesh>
-      <mesh position={[0, -0.18, 6.81]}>
+      <mesh position={[0, -0.2, 6.81]}>
         <boxGeometry args={[18.4, 0.04, 0.04]} />
         <meshStandardMaterial
           color={accent}
@@ -3894,9 +3900,15 @@ const FloorDeck = memo(function FloorDeck({
           emissiveIntensity={0.85}
         />
       </mesh>
-      <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[4.7, 13.2]} />
-        <meshStandardMaterial color="#1e294f" roughness={0.7} />
+        <meshStandardMaterial
+          color="#1e294f"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh position={[0, 1.45, -6.7]}>
         <boxGeometry args={[18.4, 2.9, 0.18]} />
@@ -3979,7 +3991,7 @@ function OfficeBuilding3D({
       />
       {/* Ruang Game (clickable) */}
       <mesh
-        position={[-7.05, 6.41, -2.5]}
+        position={[-7.05, 6.425, -2.5]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -3987,7 +3999,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[4.0, 7.0]} />
-        <meshStandardMaterial color="#141129" roughness={0.6} />
+        <meshStandardMaterial
+          color="#141129"
+          roughness={0.6}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       {[-7.5, -6.7].map((ax, i) => (
         <mesh key={i} position={[ax, 7.15, -5.8]} castShadow>
@@ -4016,7 +4034,7 @@ function OfficeBuilding3D({
 
       {/* RUANG KARAOKE (Back-Right Lantai 3, z in [-6.6, -2.1], TV on white wall + Speakers + Sofa + Mic Stand!) */}
       <mesh
-        position={[5.775, 6.41, -4.35]}
+        position={[5.775, 6.425, -4.35]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4024,10 +4042,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.75, 4.4]} />
-        <meshStandardMaterial color="#1a1033" roughness={0.6} />
+        <meshStandardMaterial
+          color="#1a1033"
+          roughness={0.6}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[4.95, 6.42, -4.9]}
+        position={[4.95, 6.448, -4.9]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4035,7 +4059,14 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[3.6, 2.0]} />
-        <meshStandardMaterial color="#7c3aed" emissive="#5b21b6" emissiveIntensity={0.25} />
+        <meshStandardMaterial
+          color="#7c3aed"
+          emissive="#5b21b6"
+          emissiveIntensity={0.25}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       {/* Glass Divider between Ruang Karaoke and Studio Suara */}
       <mesh position={[5.775, 7.75, -2.1]}>
@@ -4087,7 +4118,7 @@ function OfficeBuilding3D({
 
       {/* RUANG CEO PRIVASI (clickable) */}
       <mesh
-        position={[-3.725, 6.42, -3.55]}
+        position={[-3.725, 6.435, -3.55]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4095,7 +4126,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[2.65, 5.7]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.5} />
+        <meshStandardMaterial
+          color="#1e293b"
+          roughness={0.5}
+          polygonOffset
+          polygonOffsetFactor={-3}
+          polygonOffsetUnits={-3}
+        />
       </mesh>
       <mesh position={[-5.05, 7.8, -3.55]}>
         <boxGeometry args={[0.08, 2.75, 5.8]} />
@@ -4124,7 +4161,7 @@ function OfficeBuilding3D({
 
       {/* L3 Studio Suara (Front-Right Lantai 3, z in [-2.1, 3.7]) */}
       <mesh
-        position={[5.775, 6.41, 0.8]}
+        position={[5.775, 6.425, 0.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4132,10 +4169,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.7, 5.7]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[4.2, 6.42, 0.8]}
+        position={[4.2, 6.448, 0.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4143,7 +4186,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[2.5, 4.6]} />
-        <meshStandardMaterial color="#10b981" roughness={0.7} />
+        <meshStandardMaterial
+          color="#10b981"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       <TextPillBillboard
         text="Studio Suara"
@@ -4168,7 +4217,7 @@ function OfficeBuilding3D({
       <WallTvDisplay position={[5.75, 4.9, -6.56]} kind="motion-board" tick={tvTick} />
 
       <mesh
-        position={[-5.775, 3.21, -1.2]}
+        position={[-5.775, 3.225, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4176,10 +4225,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.7, 9.6]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[-4.4, 3.22, -1.0]}
+        position={[-4.4, 3.248, -1.0]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4187,7 +4242,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[2.4, 7.6]} />
-        <meshStandardMaterial color="#f97316" roughness={0.7} />
+        <meshStandardMaterial
+          color="#f97316"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       <TextPillBillboard
         text="Ruang Editing"
@@ -4198,7 +4259,7 @@ function OfficeBuilding3D({
       />
 
       <mesh
-        position={[5.775, 3.21, -1.2]}
+        position={[5.775, 3.225, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4206,10 +4267,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.7, 9.6]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[4.4, 3.22, -1.0]}
+        position={[4.4, 3.248, -1.0]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4217,7 +4284,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[2.4, 7.6]} />
-        <meshStandardMaterial color="#facc15" roughness={0.7} />
+        <meshStandardMaterial
+          color="#facc15"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       <TextPillBillboard
         text="Studio Motion"
@@ -4270,7 +4343,7 @@ function OfficeBuilding3D({
       <WallTvDisplay position={[5.75, 1.7, -6.56]} kind="qc-notice" tick={tvTick} />
 
       <mesh
-        position={[-5.775, 0.01, -1.2]}
+        position={[-5.775, 0.025, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4278,10 +4351,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.7, 9.6]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[-5.15, 0.02, -1.4]}
+        position={[-5.15, 0.048, -1.4]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4289,7 +4368,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[4.4, 5.2]} />
-        <meshStandardMaterial color="#06b6d4" roughness={0.7} />
+        <meshStandardMaterial
+          color="#06b6d4"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       <TextPillBillboard
         text="Riset & Analisis"
@@ -4300,7 +4385,7 @@ function OfficeBuilding3D({
       />
 
       <mesh
-        position={[5.775, 0.01, -1.2]}
+        position={[5.775, 0.025, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4308,10 +4393,16 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[6.7, 9.6]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
+        <meshStandardMaterial
+          color="#e2e8f0"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       </mesh>
       <mesh
-        position={[5.25, 0.02, -0.4]}
+        position={[5.25, 0.048, -0.4]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -4319,7 +4410,13 @@ function OfficeBuilding3D({
         }}
       >
         <planeGeometry args={[4.6, 6.2]} />
-        <meshStandardMaterial color="#f43f5e" roughness={0.7} />
+        <meshStandardMaterial
+          color="#f43f5e"
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-5}
+          polygonOffsetUnits={-5}
+        />
       </mesh>
       <TextPillBillboard
         text="SEO, Naskah & QC"
@@ -4435,7 +4532,7 @@ export default function OfficeScene({
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 1.5]}
-        camera={{ position: [0, 14.4, 21.0], fov: 40 }}
+        camera={{ position: [0, 14.4, 21.0], fov: 40, near: 1.2, far: 95 }}
       >
         <color attach="background" args={["#070b14"]} />
         <fog attach="fog" args={["#070b14", 30, 62]} />

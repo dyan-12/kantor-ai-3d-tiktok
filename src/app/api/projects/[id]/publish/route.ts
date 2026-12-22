@@ -6,6 +6,8 @@ import {
   updateManyAgentsState,
   updateProject,
 } from "@/db/repository";
+import { generateAndSaveDailyAnalyticsReport } from "@/lib/analytics-engine";
+import { resolveGeminiApiKey } from "@/lib/gemini-service";
 import { publishToSelectedPlatforms } from "@/lib/social-publisher";
 import type { SocialPlatformId } from "@/types/agency";
 
@@ -87,7 +89,45 @@ export async function POST(
       message: `Publikasi ${id} selesai diproses -> ${summaryText}`,
     });
 
-    return NextResponse.json({ project: updated, publishResults });
+    // Divisi Analisa langsung menganalisa video yang baru di-publish & memperbarui Laporan Harian
+    const apiKey = resolveGeminiApiKey(request.headers.get("x-gemini-api-key"));
+    const dailyReport = await generateAndSaveDailyAnalyticsReport({ apiKey });
+    const latestVideoAnalysis =
+      dailyReport.videoAnalyses.find((v) => v.projectId === id) ?? null;
+
+    await updateManyAgentsState([
+      {
+        id: "social-analyst-1",
+        status: "DONE",
+        activity: "Kerja",
+        currentTask: `Menganalisa ${id}: Hook ${latestVideoAnalysis?.hookScore ?? 85}/100, SEO ${latestVideoAnalysis?.seoScore ?? 84}/100`,
+      },
+      {
+        id: "social-analyst-2",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Evaluasi retensi ${id} (${latestVideoAnalysis?.engagementPotential ?? "Tinggi"})`,
+      },
+      {
+        id: "social-analyst-3",
+        status: "DONE",
+        activity: "Kerja",
+        currentTask: `Laporan Harian ${dailyReport.dateKey} diperbarui (${dailyReport.totalPublishedToday} rilis)`,
+      },
+    ]);
+
+    await createMemo({
+      projectId: id,
+      fromAgent: "Nando & Tim Analisa",
+      toAgent: "Pak Arya (CEO) & Owner",
+      message: `Analisa Pasca-Publish ${id}: ${latestVideoAnalysis?.summary || "Laporan analisa harian diperbarui otomatis."}`,
+    });
+
+    return NextResponse.json({
+      project: updated,
+      publishResults,
+      dailyReport,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Gagal menyelesaikan tahap publisher.";
     return NextResponse.json({ error: message }, { status: 500 });

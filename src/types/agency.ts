@@ -164,6 +164,41 @@ export interface OfficeMemoRecord {
   createdAt: string;
 }
 
+export interface PublishedVideoAnalysis {
+  projectId: string;
+  title: string;
+  publishedAt: string;
+  platforms: SocialPlatformId[];
+  hookScore: number;
+  seoScore: number;
+  durationSeconds: number;
+  engagementPotential: "Tinggi" | "Sedang" | "Perlu Optimasi";
+  strengths: string[];
+  improvements: string[];
+  summary: string;
+}
+
+export interface DailyAnalyticsReport {
+  dateKey: string;
+  dateLabel: string;
+  generatedAt: string;
+  analyzedBy: string;
+  totalPublishedToday: number;
+  totalPublishedAllTime: number;
+  platformBreakdown: {
+    tiktok: number;
+    facebook: number;
+    instagram: number;
+    downloadHd: number;
+  };
+  avgHookScore: number;
+  avgSeoScore: number;
+  executiveSummary: string;
+  recommendations: string[];
+  videoAnalyses: PublishedVideoAnalysis[];
+  mode: "gemini-api" | "structured-analyst";
+}
+
 export interface AgencySnapshot {
   storageMode: "neon" | "local-dev";
   agents: AgentRecord[];
