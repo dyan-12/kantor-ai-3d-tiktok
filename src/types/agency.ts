@@ -108,6 +108,7 @@ export interface SocialConnectionSummary {
 export interface GeminiAnalysisPayload {
   targetInstruction: string;
   targetDurationSeconds?: number;
+  rawVideoUrls?: string[];
   modelUsed: string;
   summary: string;
   hookIdea: string;

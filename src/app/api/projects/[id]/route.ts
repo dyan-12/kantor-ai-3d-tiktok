@@ -35,6 +35,8 @@ export async function PATCH(
       title?: string;
       caption?: string;
       hashtags?: string;
+      rawVideoUrls?: string[];
+      editedVideoUrl?: string;
     };
 
     const existing = await getProjectById(id);
@@ -42,7 +44,14 @@ export async function PATCH(
       return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
     }
 
-    const patch: Partial<{ title: string; caption: string; hashtags: string }> = {};
+    const patch: Partial<{
+      title: string;
+      caption: string;
+      hashtags: string;
+      rawVideoUrl: string;
+      editedVideoUrl: string;
+      geminiAnalysis: typeof existing.geminiAnalysis;
+    }> = {};
     if (typeof body.title === "string" && body.title.trim()) {
       patch.title = body.title.trim();
     }
@@ -51,6 +60,21 @@ export async function PATCH(
     }
     if (typeof body.hashtags === "string") {
       patch.hashtags = body.hashtags;
+    }
+    if (typeof body.editedVideoUrl === "string" && body.editedVideoUrl.trim()) {
+      patch.editedVideoUrl = body.editedVideoUrl.trim();
+    }
+    if (Array.isArray(body.rawVideoUrls)) {
+      const cleanedUrls = body.rawVideoUrls
+        .map((u) => String(u).trim())
+        .filter(Boolean);
+      patch.rawVideoUrl = cleanedUrls[0] ?? "";
+      if (existing.geminiAnalysis) {
+        patch.geminiAnalysis = {
+          ...existing.geminiAnalysis,
+          rawVideoUrls: cleanedUrls,
+        };
+      }
     }
 
     const updated = await updateProject(id, patch);

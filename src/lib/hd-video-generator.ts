@@ -88,7 +88,6 @@ function buildTimelineSlides(project: VideoProjectRecord): {
   );
   const rawSum = rawDurations.reduce((a, b) => a + b, 0) || requestedDur;
 
-  // Normalize exact scene durations so the finished video hits exact Owner requested duration!
   const slides: TimelineSlide[] = [];
   let cursorSec = 0;
   fullScript.scenes.forEach((sc, idx) => {
@@ -138,6 +137,69 @@ async function fetchTtsAudioBuffer(
   }
 }
 
+async function loadPlayableVideoClip(url: string): Promise<HTMLVideoElement | null> {
+  if (!url) return null;
+  return new Promise((resolve) => {
+    const vid = document.createElement("video");
+    vid.crossOrigin = "anonymous";
+    vid.muted = true;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.preload = "auto";
+
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (!ok) {
+        vid.src = "";
+        resolve(null);
+      } else {
+        resolve(vid);
+      }
+    };
+
+    const timer = window.setTimeout(() => finish(vid.readyState >= 2), 4000);
+    vid.onloadeddata = () => finish(true);
+    vid.onerror = () => finish(false);
+    vid.src = url;
+    vid.load();
+  });
+}
+
+function drawCoverVideoFrame(
+  ctx: CanvasRenderingContext2D,
+  vid: HTMLVideoElement,
+  targetW: number,
+  targetH: number
+): boolean {
+  if (vid.readyState < 2 || vid.videoWidth <= 0 || vid.videoHeight <= 0) {
+    return false;
+  }
+  try {
+    const srcRatio = vid.videoWidth / vid.videoHeight;
+    const dstRatio = targetW / targetH;
+    let drawW = targetW;
+    let drawH = targetH;
+    let dx = 0;
+    let dy = 0;
+    if (srcRatio > dstRatio) {
+      drawH = targetH;
+      drawW = targetH * srcRatio;
+      dx = (targetW - drawW) / 2;
+    } else {
+      drawW = targetW;
+      drawH = targetW / srcRatio;
+      dy = (targetH - drawH) / 2;
+    }
+    ctx.drawImage(vid, dx, dy, drawW, drawH);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function scheduleAmbientStudioTrack(
   audioCtx: AudioContext,
   dest: MediaStreamAudioDestinationNode,
@@ -151,7 +213,6 @@ function scheduleAmbientStudioTrack(
   filter.connect(masterGain);
   masterGain.connect(dest);
 
-  // Warm modern lo-fi / tech progression: Cmaj7 -> Am7 -> Fmaj7 -> G6
   const chords = [
     [261.63, 329.63, 392.0, 493.88],
     [220.0, 261.63, 329.63, 392.0],
@@ -183,7 +244,6 @@ function scheduleAmbientStudioTrack(
       osc.stop(stop + 0.05);
     }
 
-    // Subtle soft pulse tick every 0.5s for engaging TikTok pacing
     for (let b = 0; b < 4; b++) {
       const tickAt = start + b * 0.5;
       if (tickAt >= baseTime + totalSec) break;
@@ -203,7 +263,8 @@ function scheduleAmbientStudioTrack(
 
 export async function renderStoryboardHdVideo(
   project: VideoProjectRecord,
-  onProgress?: (pct: number, statusLabel?: string) => void
+  onProgress?: (pct: number, statusLabel?: string) => void,
+  overrideClipUrls?: string[]
 ): Promise<{ blob: Blob; url: string; filename: string; durationSec: number }> {
   if (
     typeof window === "undefined" ||
@@ -213,9 +274,19 @@ export async function renderStoryboardHdVideo(
     throw new Error("Browser tidak mendukung rendering Video HD langsung.");
   }
 
-  onProgress?.(2, "Menyiapkan suara Voice-Over AI & backsound...");
+  onProgress?.(2, "Menyiapkan klip galeri, Voice-Over AI & musik...");
 
   const { totalDurationSec, slides } = buildTimelineSlides(project);
+
+  const clipUrls = (
+    overrideClipUrls && overrideClipUrls.length > 0
+      ? overrideClipUrls
+      : project.geminiAnalysis?.rawVideoUrls?.length
+        ? project.geminiAnalysis.rawVideoUrls
+        : project.rawVideoUrl
+          ? [project.rawVideoUrl]
+          : []
+  ).filter(Boolean);
 
   const canvas = document.createElement("canvas");
   canvas.width = 720;
@@ -234,10 +305,19 @@ export async function renderStoryboardHdVideo(
     await audioCtx.resume().catch(() => undefined);
   }
 
-  // Fetch real Indonesian TTS Voice-Over audio for every scene in parallel
-  const voiceBuffers = await Promise.all(
-    slides.map((s) => fetchTtsAudioBuffer(audioCtx, s.voiceText))
+  // Load TTS voice-over AND gallery video clips in parallel
+  const [voiceBuffers, loadedClipsRaw] = await Promise.all([
+    Promise.all(slides.map((s) => fetchTtsAudioBuffer(audioCtx, s.voiceText))),
+    Promise.all(clipUrls.map((u) => loadPlayableVideoClip(u))),
+  ]);
+  const loadedClips = loadedClipsRaw.filter(
+    (v): v is HTMLVideoElement => v !== null
   );
+
+  // Start playing loaded gallery clips silently (we compose master audio track below)
+  for (const vid of loadedClips) {
+    void vid.play().catch(() => undefined);
+  }
 
   const audioDest = audioCtx.createMediaStreamDestination();
   scheduleAmbientStudioTrack(audioCtx, audioDest, totalDurationSec);
@@ -273,7 +353,7 @@ export async function renderStoryboardHdVideo(
 
   const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 2_600_000,
+    videoBitsPerSecond: 2_800_000,
     audioBitsPerSecond: 128_000,
   });
 
@@ -282,16 +362,26 @@ export async function renderStoryboardHdVideo(
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
+  const cleanupMedia = () => {
+    void audioCtx.close().catch(() => undefined);
+    for (const vid of loadedClips) {
+      vid.pause();
+      vid.src = "";
+    }
+  };
+
   const donePromise = new Promise<{
     blob: Blob;
     url: string;
     filename: string;
     durationSec: number;
   }>((resolve, reject) => {
-    recorder.onerror = () =>
-      reject(new Error("Gagal merekam video HD bersuara di browser."));
+    recorder.onerror = () => {
+      cleanupMedia();
+      reject(new Error("Gagal merekam video HD di browser."));
+    };
     recorder.onstop = () => {
-      void audioCtx.close().catch(() => undefined);
+      cleanupMedia();
       const blob = new Blob(chunks, { type: mimeType });
       const url = URL.createObjectURL(blob);
       resolve({
@@ -315,48 +405,78 @@ export async function renderStoryboardHdVideo(
       const ratio = Math.min(1, elapsed / totalMs);
       onProgress?.(
         Math.max(4, Math.round(ratio * 100)),
-        `Merender Video HD Bersuara: ${Math.round(elapsedSec)}s / ${totalDurationSec}s`
+        loadedClips.length > 0
+          ? `Mengedit ${loadedClips.length} Klip + Suara: ${Math.round(elapsedSec)}s / ${totalDurationSec}s`
+          : `Merender Video HD Bersuara: ${Math.round(elapsedSec)}s / ${totalDurationSec}s`
       );
 
-      let activeSlide = slides[slides.length - 1];
+      let activeSlideIdx = slides.length - 1;
       for (let i = 0; i < slides.length; i++) {
         if (
           elapsedSec >= slides[i].startSec &&
           elapsedSec < slides[i].startSec + slides[i].durationSec
         ) {
-          activeSlide = slides[i];
+          activeSlideIdx = i;
           break;
         }
       }
+      const activeSlide = slides[activeSlideIdx];
       const slideElapsed = Math.max(0, elapsedSec - activeSlide.startSec);
       const slideProgress = Math.min(1, slideElapsed / activeSlide.durationSec);
 
-      // Rich animated studio backdrop
-      const grad = ctx.createLinearGradient(0, 0, 720, 1280);
-      grad.addColorStop(0, "#090d1f");
-      grad.addColorStop(0.55, "#111b3a");
-      grad.addColorStop(1, "#070b14");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 720, 1280);
+      // Draw active gallery video frame if available, else dark studio backdrop
+      let drewClip = false;
+      if (loadedClips.length > 0) {
+        const activeClip = loadedClips[activeSlideIdx % loadedClips.length];
+        drewClip = drawCoverVideoFrame(ctx, activeClip, 720, 1280);
+      }
 
-      // Moving audio-visualizer halo glow
-      const pulse = 200 + Math.sin(elapsedSec * 5) * 28;
-      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-      ctx.beginPath();
-      ctx.arc(360, 420 + Math.sin(elapsedSec * 2) * 24, pulse, 0, Math.PI * 2);
-      ctx.fill();
+      if (!drewClip) {
+        const grad = ctx.createLinearGradient(0, 0, 720, 1280);
+        grad.addColorStop(0, "#090d1f");
+        grad.addColorStop(0.55, "#111b3a");
+        grad.addColorStop(1, "#070b14");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 720, 1280);
+
+        const pulse = 200 + Math.sin(elapsedSec * 5) * 28;
+        ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+        ctx.beginPath();
+        ctx.arc(360, 420 + Math.sin(elapsedSec * 2) * 24, pulse, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Subtle top & bottom gradient scrims over real video so text stays razor sharp!
+        const topScrim = ctx.createLinearGradient(0, 0, 0, 420);
+        topScrim.addColorStop(0, "rgba(7, 11, 20, 0.78)");
+        topScrim.addColorStop(1, "rgba(7, 11, 20, 0)");
+        ctx.fillStyle = topScrim;
+        ctx.fillRect(0, 0, 720, 420);
+
+        const botScrim = ctx.createLinearGradient(0, 760, 0, 1280);
+        botScrim.addColorStop(0, "rgba(7, 11, 20, 0)");
+        botScrim.addColorStop(0.45, "rgba(7, 11, 20, 0.75)");
+        botScrim.addColorStop(1, "rgba(7, 11, 20, 0.92)");
+        ctx.fillStyle = botScrim;
+        ctx.fillRect(0, 760, 720, 520);
+      }
 
       // Top duration progress bar
-      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
       ctx.fillRect(48, 52, 624, 10);
       ctx.fillStyle = "#38bdf8";
       ctx.fillRect(48, 52, 624 * ratio, 10);
 
       // Brand header + live elapsed/target timer
-      ctx.fillStyle = "#cbd5e1";
+      ctx.fillStyle = "#e2e8f0";
       ctx.font = "bold 22px Inter, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText("AGEN AI BG DYAN • HD 9:16", 48, 104);
+      ctx.fillText(
+        loadedClips.length > 0
+          ? `AGEN AI BG DYAN • KLIP ${(activeSlideIdx % loadedClips.length) + 1}/${loadedClips.length}`
+          : "AGEN AI BG DYAN • HD 9:16",
+        48,
+        104
+      );
 
       const curMmSs = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(Math.floor(elapsedSec % 60)).padStart(2, "0")}`;
       const totMmSs = `${String(Math.floor(totalDurationSec / 60)).padStart(2, "0")}:${String(Math.floor(totalDurationSec % 60)).padStart(2, "0")}`;
@@ -367,49 +487,54 @@ export async function renderStoryboardHdVideo(
       ctx.textAlign = "left";
 
       // Scene badge pill
-      ctx.fillStyle = "#0284c7";
-      ctx.fillRect(48, 148, 490, 46);
+      ctx.fillStyle = "rgba(2, 132, 199, 0.9)";
+      ctx.fillRect(48, 146, 490, 44);
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 20px monospace";
-      ctx.fillText(activeSlide.badge.slice(0, 36), 66, 178);
+      ctx.fillText(activeSlide.badge.slice(0, 36), 66, 175);
 
-      // Headline kinetic pop-in
-      const yOffset = (1 - Math.min(1, slideElapsed * 2.5)) * 22;
+      // Motion Headline
+      const yOffset = (1 - Math.min(1, slideElapsed * 2.5)) * 20;
       ctx.fillStyle = "#facc15";
-      ctx.font = "bold 44px Inter, sans-serif";
-      const headLines = wrapCanvasText(ctx, activeSlide.headline, 624).slice(0, 4);
+      ctx.font = "bold 40px Inter, sans-serif";
+      const headLines = wrapCanvasText(ctx, activeSlide.headline, 624).slice(0, 3);
       headLines.forEach((ln, idx) => {
-        ctx.fillText(ln, 48, 285 + yOffset + idx * 54);
+        ctx.fillText(ln, 48, 255 + yOffset + idx * 50);
       });
 
-      // Voice-Over / Subtitle Card
-      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-      ctx.fillRect(44, 595, 632, 355);
+      // Voice-Over / Subtitle Card placed cleanly near bottom third (leaves middle video subject visible!)
+      const subY = drewClip ? 830 : 595;
+      const subH = drewClip ? 310 : 355;
+      ctx.fillStyle = drewClip
+        ? "rgba(7, 11, 20, 0.82)"
+        : "rgba(15, 23, 42, 0.9)";
+      ctx.fillRect(44, subY, 632, subH);
       ctx.strokeStyle = "#38bdf8";
       ctx.lineWidth = 3;
-      ctx.strokeRect(44, 595, 632, 355);
+      ctx.strokeRect(44, subY, 632, subH);
 
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "600 31px Inter, sans-serif";
-      const bodyLines = wrapCanvasText(ctx, activeSlide.body, 580).slice(0, 6);
+      ctx.font = "600 29px Inter, sans-serif";
+      const bodyLines = wrapCanvasText(ctx, activeSlide.body, 580).slice(0, 5);
       bodyLines.forEach((ln, idx) => {
-        ctx.fillText(ln, 70, 665 + idx * 45);
+        ctx.fillText(ln, 70, subY + 62 + idx * 42);
       });
 
-      // Animated audio waveform bars inside bottom of card
+      // Animated waveform bars inside subtitle box
       for (let b = 0; b < 24; b++) {
-        const bh = 8 + Math.abs(Math.sin(elapsedSec * 7 + b * 0.6)) * 24;
+        const bh = 8 + Math.abs(Math.sin(elapsedSec * 7 + b * 0.6)) * 22;
         ctx.fillStyle = b / 24 <= slideProgress ? "#38bdf8" : "#334155";
-        ctx.fillRect(70 + b * 24, 922 - bh, 14, bh);
+        ctx.fillRect(70 + b * 24, subY + subH - 26 - bh, 14, bh);
       }
 
-      // Footer / Visual cue
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "500 22px Inter, sans-serif";
-      const footLines = wrapCanvasText(ctx, activeSlide.footer, 624).slice(0, 3);
-      footLines.forEach((ln, idx) => {
-        ctx.fillText(ln, 48, 1035 + idx * 32);
-      });
+      if (!drewClip) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 22px Inter, sans-serif";
+        const footLines = wrapCanvasText(ctx, activeSlide.footer, 624).slice(0, 3);
+        footLines.forEach((ln, idx) => {
+          ctx.fillText(ln, 48, 1035 + idx * 32);
+        });
+      }
 
       if (elapsed >= totalMs) {
         window.clearInterval(timer);

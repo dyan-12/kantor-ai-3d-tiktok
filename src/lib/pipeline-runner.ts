@@ -85,7 +85,10 @@ export async function runResearchIdeasStep(params: {
   });
 
   const updated = await updateProject(existing.id, {
-    geminiAnalysis: analysis,
+    geminiAnalysis: {
+      ...analysis,
+      rawVideoUrls: existing.geminiAnalysis?.rawVideoUrls,
+    },
     status: "IDEA_REVIEW",
   });
 

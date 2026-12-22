@@ -39,11 +39,15 @@ export async function runVideoEditorStep(params: {
     params.analysis?.targetDurationSeconds ??
     Math.max(5, Math.ceil(top.endSeconds - top.startSeconds));
   const startSec = Math.max(0, Math.floor(top.startSeconds));
-  const durationSec = Math.min(Math.max(5, targetDur), 180);
+  const durationSec = Math.min(Math.max(5, targetDur), 600);
 
+  const clipList = params.analysis?.rawVideoUrls?.filter(Boolean) ?? [];
+  const hasMultiClips = clipList.length > 1;
   const safeOutName = `edited-${params.projectId.toLowerCase()}.mp4`;
   const sourceLabel = params.rawVideoUrl || `ai-render-${params.projectId.toLowerCase()}.mp4`;
-  const command = `ffmpeg -y -ss ${startSec} -t ${durationSec} -i "${sourceLabel}" -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" -c:v libx264 -preset fast -c:a aac ${safeOutName}`;
+  const command = hasMultiClips
+    ? `ffmpeg -y ${clipList.map((c) => `-i "${c}"`).join(" ")} -filter_complex "concat=n=${clipList.length}:v=1:a=0,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" -t ${durationSec} -c:v libx264 -preset fast -c:a aac ${safeOutName}`
+    : `ffmpeg -y -ss ${startSec} -t ${durationSec} -i "${sourceLabel}" -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" -c:v libx264 -preset fast -c:a aac ${safeOutName}`;
 
   const canRunLocalFfmpeg =
     !process.env.VERCEL &&
@@ -114,9 +118,11 @@ export async function runVideoEditorStep(params: {
       executedLocally: false,
       engineNote: params.revisionNotes
         ? `Paket produksi & FFmpeg diperbarui sesuai revisi Owner ("${params.revisionNotes}").`
-        : params.rawVideoUrl
-          ? "Paket pemotongan FFmpeg 9:16 disiapkan; pratinjau memutar sumber video."
-          : "Paket produksi dari naskah AI (Audio VO + Motion + FFmpeg) disiapkan; pratinjau menampilkan Storyboard Adegan & Naskah.",
+        : hasMultiClips
+          ? `${clipList.length} klip video mentah dari galeri siap digabung (9:16 • ${durationSec} detik + Voice-Over & Backsound).`
+          : params.rawVideoUrl
+            ? "Paket pemotongan FFmpeg 9:16 disiapkan; pratinjau memutar sumber video."
+            : "Paket produksi dari naskah AI (Audio VO + Motion + FFmpeg) disiapkan; pratinjau menampilkan Storyboard Adegan & Naskah.",
     },
   };
 }

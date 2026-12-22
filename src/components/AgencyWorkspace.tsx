@@ -362,6 +362,7 @@ export function AgencyWorkspace() {
   async function handleCreateAndRunBrief(payload: {
     title?: string;
     rawVideoUrl: string;
+    rawVideoUrls?: string[];
     targetInstruction: string;
   }) {
     setBusyStage(
@@ -580,7 +581,12 @@ export function AgencyWorkspace() {
 
   async function handleSaveMetadata(
     projectId: string,
-    payload: { caption: string; hashtags: string }
+    payload: {
+      caption?: string;
+      hashtags?: string;
+      rawVideoUrls?: string[];
+      editedVideoUrl?: string;
+    }
   ) {
     const res = await fetch(`/api/projects/${projectId}`, {
       method: "PATCH",
@@ -589,7 +595,7 @@ export function AgencyWorkspace() {
     });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
-      throw new Error(data.error || "Gagal memperbarui caption & hashtag.");
+      throw new Error(data.error || "Gagal memperbarui proyek.");
     }
     await fetchSnapshot(false);
   }

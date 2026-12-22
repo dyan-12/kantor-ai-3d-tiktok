@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       title?: string;
       rawVideoUrl?: string;
+      rawVideoUrls?: string[];
       targetInstruction?: string;
       model?: string;
       autoRunIdeas?: boolean;
@@ -55,7 +56,14 @@ export async function POST(request: NextRequest) {
       "Buatkan video TikTok menarik dengan hook kuat di 3 detik pertama.";
 
     const title = body.title?.trim() || deriveTitleFromInstruction(targetInstruction);
-    const rawVideoUrl = body.rawVideoUrl?.trim() ?? "";
+    const clipList = Array.isArray(body.rawVideoUrls)
+      ? body.rawVideoUrls.map((u) => String(u).trim()).filter(Boolean)
+      : [];
+    const singleRaw = body.rawVideoUrl?.trim() ?? "";
+    if (singleRaw && !clipList.includes(singleRaw)) {
+      clipList.unshift(singleRaw);
+    }
+    const rawVideoUrl = clipList[0] ?? "";
 
     if (title.length < 3) {
       return NextResponse.json(
@@ -102,6 +110,7 @@ export async function POST(request: NextRequest) {
       geminiAnalysis: {
         targetInstruction,
         targetDurationSeconds: durationSec,
+        rawVideoUrls: clipList,
         modelUsed: resolveGeminiModel(body.model),
         summary: "Perintah diterima CEO (Lantai 3). Tim Riset sedang menyusun ide lolos QC...",
         hookIdea: "",
@@ -115,7 +124,7 @@ export async function POST(request: NextRequest) {
       projectId: project.id,
       fromAgent: "Owner",
       toAgent: "Pak Arya (CEO)",
-      message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik).`,
+      message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik${clipList.length > 0 ? ` • ${clipList.length} video mentah dari galeri` : ""}).`,
     });
 
     await createMemo({

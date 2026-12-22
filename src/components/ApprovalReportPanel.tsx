@@ -16,6 +16,7 @@ import {
   Loader2,
   Lock,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Save,
@@ -25,7 +26,9 @@ import {
   ShieldAlert,
   Sparkles,
   Unlock,
+  Upload,
   Video,
+  X,
 } from "lucide-react";
 import {
   renderStoryboardHdVideo,
@@ -58,7 +61,12 @@ interface ApprovalReportPanelProps {
   ) => Promise<void>;
   onSaveMetadata: (
     projectId: string,
-    payload: { caption: string; hashtags: string }
+    payload: {
+      caption?: string;
+      hashtags?: string;
+      rawVideoUrls?: string[];
+      editedVideoUrl?: string;
+    }
   ) => Promise<void>;
   onApproveAndUnlock: (
     projectId: string,
@@ -143,9 +151,12 @@ export function ApprovalReportPanel({
   const [copiedPack, setCopiedPack] = useState(false);
   const [renderingHdPct, setRenderingHdPct] = useState<number | null>(null);
   const [renderingHdLabel, setRenderingHdLabel] = useState<string | null>(null);
+  const [uploadingGalleryClips, setUploadingGalleryClips] = useState(false);
+  const [activeClipIndex, setActiveClipIndex] = useState<number>(0);
   const [generatedHdVideo, setGeneratedHdVideo] = useState<{
     url: string;
     filename: string;
+    blob: Blob;
   } | null>(null);
   const [selectedDeficiencies, setSelectedDeficiencies] = useState<string[]>([]);
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>(() => {
@@ -170,8 +181,21 @@ export function ApprovalReportPanel({
   const isPendingApproval = project.status === "PENDING_APPROVAL";
   const isUnlocked =
     project.status === "APPROVED" || project.status === "PUBLISHED";
-  const videoSrc = project.editedVideoUrl || project.rawVideoUrl || "";
-  const effectiveVideoSrc = videoSrc || generatedHdVideo?.url || "";
+  const galleryClips = useMemo(() => {
+    const arr =
+      project.geminiAnalysis?.rawVideoUrls?.map((u) => u.trim()).filter(Boolean) ??
+      [];
+    if (arr.length > 0) return arr;
+    return project.rawVideoUrl ? [project.rawVideoUrl] : [];
+  }, [project.geminiAnalysis?.rawVideoUrls, project.rawVideoUrl]);
+
+  const videoSrc =
+    project.editedVideoUrl ||
+    galleryClips[activeClipIndex] ||
+    galleryClips[0] ||
+    project.rawVideoUrl ||
+    "";
+  const effectiveVideoSrc = generatedHdVideo?.url || videoSrc || "";
   const ideas = project.geminiAnalysis?.ideaOptions ?? [];
 
   const auditItems = useMemo(() => {
@@ -321,9 +345,61 @@ export function ApprovalReportPanel({
     }
   }
 
-  async function handleDownloadHdVideo(triggerDownload = true) {
+  async function handleUploadMoreClips(files: File[]) {
+    if (files.length === 0) return;
     setActionError(null);
-    if (videoSrc) {
+    setUploadingGalleryClips(true);
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const data = (await res.json()) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || `Gagal upload ${file.name}`);
+        }
+        uploadedUrls.push(data.url);
+      }
+      const nextClips = [...galleryClips, ...uploadedUrls];
+      await onSaveMetadata(project.id, { rawVideoUrls: nextClips });
+      setGeneratedHdVideo(null);
+      setMetaSavedFeedback(`${uploadedUrls.length} klip galeri ditambahkan!`);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal mengunggah video galeri."
+      );
+    } finally {
+      setUploadingGalleryClips(false);
+    }
+  }
+
+  async function handleRemoveGalleryClip(idxToRemove: number) {
+    const nextClips = galleryClips.filter((_, i) => i !== idxToRemove);
+    setActionError(null);
+    try {
+      await onSaveMetadata(project.id, { rawVideoUrls: nextClips });
+      setActiveClipIndex(0);
+      setGeneratedHdVideo(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal menghapus klip galeri."
+      );
+    }
+  }
+
+  async function handleDownloadHdVideo(
+    triggerDownload = true,
+    forceCombinedRender = false
+  ) {
+    setActionError(null);
+    const shouldUseDirectFile =
+      !forceCombinedRender &&
+      Boolean(videoSrc) &&
+      galleryClips.length <= 1 &&
+      !generatedHdVideo;
+
+    if (shouldUseDirectFile) {
       if (triggerDownload) {
         await triggerBrowserVideoDownload(
           videoSrc,
@@ -333,7 +409,7 @@ export function ApprovalReportPanel({
       return;
     }
 
-    if (generatedHdVideo) {
+    if (!forceCombinedRender && generatedHdVideo) {
       if (triggerDownload) {
         await triggerBrowserVideoDownload(
           generatedHdVideo.url,
@@ -344,13 +420,21 @@ export function ApprovalReportPanel({
     }
 
     setRenderingHdPct(0);
-    setRenderingHdLabel("Menyiapkan Voice-Over AI & musik...");
+    setRenderingHdLabel("Menyiapkan klip galeri, Voice-Over AI & musik...");
     try {
-      const rendered = await renderStoryboardHdVideo(project, (pct, label) => {
-        setRenderingHdPct(pct);
-        if (label) setRenderingHdLabel(label);
+      const rendered = await renderStoryboardHdVideo(
+        project,
+        (pct, label) => {
+          setRenderingHdPct(pct);
+          if (label) setRenderingHdLabel(label);
+        },
+        galleryClips
+      );
+      setGeneratedHdVideo({
+        url: rendered.url,
+        filename: rendered.filename,
+        blob: rendered.blob,
       });
-      setGeneratedHdVideo({ url: rendered.url, filename: rendered.filename });
       if (triggerDownload) {
         await triggerBrowserVideoDownload(rendered.url, rendered.filename);
       }
@@ -397,6 +481,28 @@ export function ApprovalReportPanel({
       }
       if (selectedPlatforms.includes("download_hd")) {
         await handleDownloadHdVideo(true);
+      }
+      // If a combined multi-clip/audio HD video was rendered locally and social APIs are selected, upload it cleanly first
+      const wantsSocialUpload = selectedPlatforms.some(
+        (p) => p === "tiktok" || p === "facebook" || p === "instagram" || p === "webhook"
+      );
+      if (wantsSocialUpload && generatedHdVideo?.blob) {
+        try {
+          const fd = new FormData();
+          fd.append(
+            "file",
+            new File([generatedHdVideo.blob], generatedHdVideo.filename, {
+              type: generatedHdVideo.blob.type || "video/webm",
+            })
+          );
+          const upRes = await fetch("/api/upload", { method: "POST", body: fd });
+          const upData = (await upRes.json()) as { url?: string };
+          if (upRes.ok && upData.url) {
+            await onSaveMetadata(project.id, { editedVideoUrl: upData.url });
+          }
+        } catch {
+          // Non-fatal fallback to existing rawVideoUrl
+        }
       }
       await onApproveAndUnlock(project.id, selectedPlatforms);
     } catch (err) {
@@ -835,9 +941,93 @@ export function ApprovalReportPanel({
             </span>
           </div>
 
+          {/* Klip Video Mentah dari Galeri Manager */}
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                <Film className="h-3.5 w-3.5 text-sky-400" />
+                <span>Video Mentah dari Galeri ({galleryClips.length} Klip)</span>
+              </span>
+              {!readOnly && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-950/40 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900/50">
+                  {uploadingGalleryClips ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Upload className="h-3 w-3" />
+                  )}
+                  <span>
+                    {uploadingGalleryClips ? "Mengunggah..." : "+ Tambah Video Galeri"}
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="video/*"
+                    className="hidden"
+                    disabled={uploadingGalleryClips || renderingHdPct !== null}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length > 0) void handleUploadMoreClips(files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+
+            {galleryClips.length > 0 ? (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {galleryClips.map((_, idx) => {
+                  const isActive = !generatedHdVideo && activeClipIndex === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] ${
+                        isActive
+                          ? "border-sky-500 bg-sky-500/20 text-sky-200"
+                          : "border-slate-800 bg-slate-900 text-slate-300"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGeneratedHdVideo(null);
+                          setActiveClipIndex(idx);
+                        }}
+                        className="font-medium hover:text-white"
+                      >
+                        Klip {idx + 1}
+                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveGalleryClip(idx)}
+                          className="ml-0.5 text-slate-500 hover:text-rose-400"
+                          aria-label={`Hapus Klip ${idx + 1}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                {generatedHdVideo && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-950/50 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+                    Hasil Gabung HD ({galleryClips.length} Klip + Suara)
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Belum ada video mentah dari galeri (opsional). Klik{" "}
+                <strong className="text-slate-200">+ Tambah Video Galeri</strong> jika
+                ingin menggabungkan klip Anda, atau langsung render dari naskah AI.
+              </p>
+            )}
+          </div>
+
           {/* Video Preview Player OR Storyboard 9:16 + Instant HD Video Preview Renderer */}
           {effectiveVideoSrc ? (
-            <div className="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               <video
                 ref={videoRef}
                 key={effectiveVideoSrc}
@@ -850,23 +1040,47 @@ export function ApprovalReportPanel({
                 <span className="flex items-center gap-1.5">
                   <Film className="h-3.5 w-3.5 text-sky-400" />
                   <span>
-                    {generatedHdVideo && !videoSrc
-                      ? "Pratinjau Video HD 9:16 (Render Lokal)"
+                    {generatedHdVideo
+                      ? `Hasil Edit Gabung (${galleryClips.length || 1} Klip + Suara)`
                       : project.editedVideoUrl &&
                           project.editedVideoUrl !== project.rawVideoUrl
                         ? "Video Hasil Render Editor"
-                        : "Video Pratinjau Siap Review"}
+                        : `Pratinjau Klip Galeri ${activeClipIndex + 1}`}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadHdVideo(true)}
-                  disabled={renderingHdPct !== null}
-                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600/20 px-2.5 py-1 font-medium text-sky-300 hover:bg-sky-600/30"
-                >
-                  <Download className="h-3 w-3" />
-                  <span>Download Video HD</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadHdVideo(false, true)}
+                    disabled={renderingHdPct !== null}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-950/30 px-2.5 py-1 font-semibold text-amber-200 hover:bg-amber-900/40 disabled:opacity-60"
+                  >
+                    {renderingHdPct !== null ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>{renderingHdLabel || `${renderingHdPct}%`}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-3 w-3" />
+                        <span>
+                          {galleryClips.length > 1
+                            ? `Gabung & Edit ${galleryClips.length} Klip (${fullScript?.durationSeconds ?? project.geminiAnalysis?.targetDurationSeconds ?? 45}s + Suara)`
+                            : `Edit + Teks & Suara (${fullScript?.durationSeconds ?? project.geminiAnalysis?.targetDurationSeconds ?? 45}s)`}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadHdVideo(true)}
+                    disabled={renderingHdPct !== null}
+                    className="inline-flex items-center gap-1 rounded-lg bg-sky-600/20 px-2.5 py-1 font-medium text-sky-300 hover:bg-sky-600/30"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>Download Video HD</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : (

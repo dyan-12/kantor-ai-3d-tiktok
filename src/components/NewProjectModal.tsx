@@ -1,7 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Film, Link2, Loader2, Sparkles, Upload, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Film,
+  Link2,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+
+interface ClipEntry {
+  id: string;
+  name: string;
+  url: string;
+}
 
 interface NewProjectModalProps {
   open: boolean;
@@ -9,6 +26,7 @@ interface NewProjectModalProps {
   onSubmitBrief: (payload: {
     title?: string;
     rawVideoUrl: string;
+    rawVideoUrls?: string[];
     targetInstruction: string;
   }) => Promise<void>;
 }
@@ -66,7 +84,11 @@ async function createDemoWebmBlob(): Promise<Blob> {
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "14px monospace";
-    ctx.fillText(`Frame ${String(frame + 1).padStart(2, "0")} / ${totalFrames}`, 28, 560);
+    ctx.fillText(
+      `Frame ${String(frame + 1).padStart(2, "0")} / ${totalFrames}`,
+      28,
+      560
+    );
 
     await new Promise((r) => setTimeout(r, 40));
   }
@@ -80,57 +102,74 @@ export function NewProjectModal({
   onSubmitBrief,
 }: NewProjectModalProps) {
   const [title, setTitle] = useState("");
-  const [rawVideoUrl, setRawVideoUrl] = useState("");
+  const [clips, setClips] = useState<ClipEntry[]>([]);
+  const [urlInput, setUrlInput] = useState("");
   const [targetInstruction, setTargetInstruction] = useState(
     "bikinin vidio tiktok soal tools ai, durasi 45 detik"
   );
-  const [uploading, setUploading] = useState(false);
+  const [uploadProgressText, setUploadProgressText] = useState<string | null>(
+    null
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [uploadSourceInfo, setUploadSourceInfo] = useState<string | null>(null);
 
   if (!open) return null;
 
-  async function uploadFileToServer(file: File) {
-    setUploading(true);
+  const uploading = Boolean(uploadProgressText);
+
+  async function uploadFilesFromGallery(files: File[]) {
+    if (files.length === 0) return;
     setErrorMsg(null);
-    setUploadSourceInfo(null);
+    const uploaded: ClipEntry[] = [];
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await res.json()) as {
-        url?: string;
-        storage?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || "Gagal mengunggah video.");
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadProgressText(
+          `Mengunggah klip ${i + 1}/${files.length}: ${file.name}`
+        );
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await res.json()) as {
+          url?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || `Gagal mengunggah ${file.name}.`);
+        }
+        uploaded.push({
+          id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name,
+          url: data.url,
+        });
       }
-      setRawVideoUrl(data.url);
-      setUploadSourceInfo(`Video diunggah (${data.storage}): ${data.url}`);
-      if (!title.trim()) {
-        setTitle(file.name.replace(/\.[^.]+$/, ""));
+
+      setClips((prev) => [...prev, ...uploaded]);
+      if (!title.trim() && uploaded[0]) {
+        setTitle(uploaded[0].name.replace(/\.[^.]+$/, ""));
       }
     } catch (err) {
+      if (uploaded.length > 0) {
+        setClips((prev) => [...prev, ...uploaded]);
+      }
       setErrorMsg(err instanceof Error ? err.message : "Upload video gagal.");
     } finally {
-      setUploading(false);
+      setUploadProgressText(null);
     }
   }
 
   async function handleGenerateDemoClip() {
-    setUploading(true);
+    setUploadProgressText("Membuat klip sampel WebM...");
     setErrorMsg(null);
     try {
       const blob = await createDemoWebmBlob();
       const file = new File([blob], "demo-tiktok-clip.webm", {
         type: "video/webm",
       });
-      await uploadFileToServer(file);
+      await uploadFilesFromGallery([file]);
       if (!title.trim()) {
         setTitle("Demo Review Tools AI");
       }
@@ -138,8 +177,38 @@ export function NewProjectModal({
       setErrorMsg(
         err instanceof Error ? err.message : "Gagal membuat klip sampel di browser."
       );
-      setUploading(false);
+      setUploadProgressText(null);
     }
+  }
+
+  function handleAddManualUrl() {
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    setClips((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: trimmed.split("/").pop() || "Video URL",
+        url: trimmed,
+      },
+    ]);
+    setUrlInput("");
+  }
+
+  function moveClip(idx: number, dir: -1 | 1) {
+    setClips((prev) => {
+      const next = [...prev];
+      const swapIdx = idx + dir;
+      if (swapIdx < 0 || swapIdx >= next.length) return prev;
+      const tmp = next[idx];
+      next[idx] = next[swapIdx];
+      next[swapIdx] = tmp;
+      return next;
+    });
+  }
+
+  function removeClip(id: string) {
+    setClips((prev) => prev.filter((c) => c.id !== id));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -151,16 +220,23 @@ export function NewProjectModal({
       return;
     }
 
+    const extraTyped = urlInput.trim();
+    const finalUrls = [
+      ...clips.map((c) => c.url),
+      ...(extraTyped ? [extraTyped] : []),
+    ];
+
     setSubmitting(true);
     try {
       await onSubmitBrief({
         ...(title.trim() ? { title: title.trim() } : {}),
-        rawVideoUrl: rawVideoUrl.trim(),
+        rawVideoUrl: finalUrls[0] ?? "",
+        rawVideoUrls: finalUrls,
         targetInstruction: targetInstruction.trim(),
       });
       setTitle("");
-      setRawVideoUrl("");
-      setUploadSourceInfo(null);
+      setClips([]);
+      setUrlInput("");
       onClose();
     } catch (err) {
       setErrorMsg(
@@ -186,11 +262,11 @@ export function NewProjectModal({
             </div>
             <div>
               <h2 id="new-project-title" className="text-base font-semibold">
-                Perintah Tugas Baru ke CEO (Lantai 3)
+                Perintah Tugas &amp; Upload Video Galeri
               </h2>
               <p className="text-xs text-slate-400">
-                Ketik perintah saja atau lampirkan video mentah. Tim akan menyusun ide
-                lolos QC untuk Anda pilih.
+                Masukkan satu atau beberapa video mentah dari galeri untuk diedit &amp;
+                digabung otomatis sesuai perintah Anda.
               </p>
             </div>
           </div>
@@ -217,7 +293,7 @@ export function NewProjectModal({
               rows={3}
               value={targetInstruction}
               onChange={(e) => setTargetInstruction(e.target.value)}
-              placeholder="Contoh: bikinin vidio tiktok soal tools ai, durasi 45 detik"
+              placeholder="Contoh: gabungkan video ini jadi konten TikTok review tools AI, durasi 45 detik"
               className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             />
           </div>
@@ -227,38 +303,55 @@ export function NewProjectModal({
               htmlFor="project-title-input"
               className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              Judul Proyek (Opsional — otomatis dibuat dari perintah)
+              Judul Proyek (Opsional &mdash; otomatis dibuat dari perintah)
             </label>
             <input
               id="project-title-input"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Tools AI Gratis 2026"
+              placeholder="Contoh: Review Tools AI Gratis"
               className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             />
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-3">
-            <p className="text-xs font-medium text-slate-300">
-              Lampirkan Video Mentah (Opsional — boleh dikosongkan)
-            </p>
+          <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-slate-300">
+                Video Mentah dari Galeri ({clips.length} Klip Terpilih)
+              </p>
+              {uploadProgressText && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-400">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>{uploadProgressText}</span>
+                </span>
+              )}
+            </div>
+
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-sky-500/60 bg-sky-950/20 px-3.5 py-2.5 text-xs font-semibold text-sky-200 transition-colors hover:border-sky-400 hover:bg-sky-950/40">
                 {uploading ? (
                   <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
                 ) : (
                   <Upload className="h-4 w-4 text-sky-400" />
                 )}
-                <span>{uploading ? "Mengunggah..." : "Upload MP4 / WebM"}</span>
+                <span>
+                  {clips.length > 0
+                    ? "+ Tambah Video dari Galeri"
+                    : "Pilih Banyak Video Galeri"}
+                </span>
                 <input
                   type="file"
-                  accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                  multiple
+                  accept="video/*"
                   className="hidden"
                   disabled={uploading || submitting}
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void uploadFileToServer(file);
+                    const selected = Array.from(e.target.files ?? []);
+                    if (selected.length > 0) {
+                      void uploadFilesFromGallery(selected);
+                    }
+                    e.target.value = "";
                   }}
                 />
               </label>
@@ -274,25 +367,79 @@ export function NewProjectModal({
               </button>
             </div>
 
+            {clips.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                {clips.map((clip, idx) => (
+                  <div
+                    key={clip.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="shrink-0 rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+                        Klip {idx + 1}
+                      </span>
+                      <span className="truncate text-slate-200">{clip.name}</span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveClip(idx, -1)}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-30"
+                        aria-label="Naikkan urutan klip"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === clips.length - 1}
+                        onClick={() => moveClip(idx, 1)}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-30"
+                        aria-label="Turunkan urutan klip"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeClip(clip.id)}
+                        className="rounded p-1 text-rose-400 hover:bg-rose-950/60"
+                        aria-label="Hapus klip"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor="raw-video-url-input"
                 className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400"
               >
                 <Link2 className="h-3 w-3" />
-                <span>Atau URL Video Mentah</span>
+                <span>Atau Tambah URL Video Mentah</span>
               </label>
-              <input
-                id="raw-video-url-input"
-                type="text"
-                value={rawVideoUrl}
-                onChange={(e) => setRawVideoUrl(e.target.value)}
-                placeholder="Kosongkan jika ingin tim buat dari naskah AI"
-                className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-              />
-              {uploadSourceInfo && (
-                <p className="mt-1 text-[11px] text-emerald-400">{uploadSourceInfo}</p>
-              )}
+              <div className="flex gap-2">
+                <input
+                  id="raw-video-url-input"
+                  type="text"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="https://... (opsional)"
+                  className="flex-1 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 font-mono text-xs text-slate-200 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddManualUrl}
+                  disabled={!urlInput.trim()}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Tambah</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -316,7 +463,10 @@ export function NewProjectModal({
               className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Perintahkan Tim AI</span>
+              <span>
+                Perintahkan Tim AI
+                {clips.length > 0 ? ` (${clips.length} Klip)` : ""}
+              </span>
             </button>
           </div>
         </form>
