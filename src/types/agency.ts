@@ -75,6 +75,7 @@ export interface FullScriptPlan {
 
 export type SocialPlatformId =
   | "manual_pack"
+  | "download_hd"
   | "tiktok"
   | "instagram"
   | "facebook"

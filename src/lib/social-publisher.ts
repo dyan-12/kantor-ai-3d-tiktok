@@ -534,7 +534,18 @@ export async function publishToSelectedPlatforms(params: {
   const results: SocialPublishResult[] = [];
   const now = new Date().toISOString();
 
-  if (chosen.includes("manual_pack") || chosen.length === 0) {
+  if (chosen.includes("download_hd")) {
+    results.push({
+      platform: "download_hd",
+      label: "Download Video HD",
+      status: "manual_ready",
+      message:
+        "File video HD siap diunduh langsung ke perangkat Anda.",
+      publishedAt: now,
+    });
+  }
+
+  if (chosen.includes("manual_pack") && !chosen.includes("download_hd")) {
     results.push({
       platform: "manual_pack",
       label: "Paket Siap Upload (100% Aman)",

@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ClipboardList,
   Clock,
   Copy,
   Download,
@@ -22,8 +23,14 @@ import {
   Send,
   Share2,
   ShieldAlert,
+  Sparkles,
   Unlock,
+  Video,
 } from "lucide-react";
+import {
+  renderStoryboardHdVideo,
+  triggerBrowserVideoDownload,
+} from "@/lib/hd-video-generator";
 import type {
   ProjectStatus,
   SocialConnectionSummary,
@@ -134,14 +141,27 @@ export function ApprovalReportPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
   const [copiedPack, setCopiedPack] = useState(false);
+  const [renderingHdPct, setRenderingHdPct] = useState<number | null>(null);
+  const [generatedHdVideo, setGeneratedHdVideo] = useState<{
+    url: string;
+    filename: string;
+  } | null>(null);
+  const [selectedDeficiencies, setSelectedDeficiencies] = useState<string[]>([]);
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>(() => {
-    const init: SocialPlatformId[] = ["manual_pack"];
+    const init: SocialPlatformId[] = ["download_hd"];
     if (socialSummary?.tiktokConnected) init.push("tiktok");
-    if (socialSummary?.instagramConnected) init.push("instagram");
     if (socialSummary?.facebookConnected) init.push("facebook");
+    if (socialSummary?.instagramConnected) init.push("instagram");
     if (socialSummary?.webhookConnected) init.push("webhook");
     return init;
   });
+
+  useEffect(() => {
+    const currentUrl = generatedHdVideo?.url;
+    return () => {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, [generatedHdVideo]);
 
   const badge = STATUS_BADGE_MAP[project.status];
   const isIdeaReview = project.status === "IDEA_REVIEW";
@@ -150,7 +170,60 @@ export function ApprovalReportPanel({
   const isUnlocked =
     project.status === "APPROVED" || project.status === "PUBLISHED";
   const videoSrc = project.editedVideoUrl || project.rawVideoUrl || "";
+  const effectiveVideoSrc = videoSrc || generatedHdVideo?.url || "";
   const ideas = project.geminiAnalysis?.ideaOptions ?? [];
+
+  const auditItems = useMemo(() => {
+    const hookText = (
+      fullScript?.hook ||
+      project.geminiAnalysis?.hookIdea ||
+      ""
+    ).trim();
+    const hashtagMatches = hashtags.match(/#[a-zA-Z0-9_]+/g) ?? [];
+    const durationSec =
+      fullScript?.durationSeconds ??
+      project.geminiAnalysis?.targetDurationSeconds ??
+      45;
+
+    return [
+      {
+        label: "Video Siap Putar (MP4 / HD 9:16)",
+        ok: Boolean(effectiveVideoSrc),
+        missingNote:
+          "Belum ada file video MP4 terlampir — klik 'Render Video HD 9:16' untuk mempratinjau & mengunduh.",
+      },
+      {
+        label: "Hook 3 Detik Pertama",
+        ok: hookText.length >= 12,
+        missingNote: "Hook pembuka masih terlalu singkat / belum kuat.",
+      },
+      {
+        label: "Caption & Penjelasan Konten",
+        ok: caption.trim().length >= 25,
+        missingNote: "Caption masih kurang panjang (minimal 25 karakter agar informatif).",
+      },
+      {
+        label: "Hashtags SEO (Minimal 3 Tag)",
+        ok: hashtagMatches.length >= 3,
+        missingNote: "Tambahkan minimal 3 hashtag relevan (#fyp #ai dll) agar jangkauan maksimal.",
+      },
+      {
+        label: `Durasi Efektif (${durationSec} detik • 9:16)`,
+        ok: durationSec <= 90,
+        missingNote: "Durasi melebihi 90 detik — pertimbangkan dipadatkan untuk retensi TikTok/Reels.",
+      },
+    ];
+  }, [
+    caption,
+    effectiveVideoSrc,
+    fullScript?.durationSeconds,
+    fullScript?.hook,
+    hashtags,
+    project.geminiAnalysis?.hookIdea,
+    project.geminiAnalysis?.targetDurationSeconds,
+  ]);
+
+  const missingAuditCount = auditItems.filter((item) => !item.ok).length;
 
   function handleSeekTo(seconds: number) {
     if (!videoRef.current) return;
@@ -247,12 +320,79 @@ export function ApprovalReportPanel({
     }
   }
 
+  async function handleDownloadHdVideo(triggerDownload = true) {
+    setActionError(null);
+    if (videoSrc) {
+      if (triggerDownload) {
+        await triggerBrowserVideoDownload(
+          videoSrc,
+          `${project.id.toLowerCase()}-hd.mp4`
+        );
+      }
+      return;
+    }
+
+    if (generatedHdVideo) {
+      if (triggerDownload) {
+        await triggerBrowserVideoDownload(
+          generatedHdVideo.url,
+          generatedHdVideo.filename
+        );
+      }
+      return;
+    }
+
+    setRenderingHdPct(0);
+    try {
+      const rendered = await renderStoryboardHdVideo(project, (pct) => {
+        setRenderingHdPct(pct);
+      });
+      setGeneratedHdVideo({ url: rendered.url, filename: rendered.filename });
+      if (triggerDownload) {
+        await triggerBrowserVideoDownload(rendered.url, rendered.filename);
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Gagal merender Video Pratinjau HD."
+      );
+    } finally {
+      setRenderingHdPct(null);
+    }
+  }
+
+  function toggleDeficiencyTag(tag: string) {
+    setSelectedDeficiencies((prev) => {
+      const exists = prev.includes(tag);
+      const next = exists ? prev.filter((t) => t !== tag) : [...prev, tag];
+      setRevisionNotes((curr) => {
+        const cleaned = curr
+          .split(";")
+          .map((s) => s.trim())
+          .filter((s) => Boolean(s) && s !== tag);
+        if (!exists) cleaned.push(tag);
+        return cleaned.join("; ");
+      });
+      return next;
+    });
+  }
+
   async function handleApproveClick() {
+    if (selectedPlatforms.length === 0) {
+      setActionError(
+        "Pilih minimal 1 tujuan publish (TikTok, Facebook, Instagram, atau Download Video HD)."
+      );
+      return;
+    }
     setSubmittingAction(true);
     setActionError(null);
     try {
       if (caption !== project.caption || hashtags !== project.hashtags) {
         await onSaveMetadata(project.id, { caption, hashtags });
+      }
+      if (selectedPlatforms.includes("download_hd")) {
+        await handleDownloadHdVideo(true);
       }
       await onApproveAndUnlock(project.id, selectedPlatforms);
     } catch (err) {
@@ -691,45 +831,65 @@ export function ApprovalReportPanel({
             </span>
           </div>
 
-          {/* Video Preview Player OR Storyboard 9:16 Preview */}
-          {videoSrc ? (
+          {/* Video Preview Player OR Storyboard 9:16 + Instant HD Video Preview Renderer */}
+          {effectiveVideoSrc ? (
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
               <video
                 ref={videoRef}
-                key={videoSrc}
-                src={videoSrc}
+                key={effectiveVideoSrc}
+                src={effectiveVideoSrc}
                 controls
                 playsInline
-                className="max-h-72 w-full bg-black object-contain"
+                className="max-h-80 w-full bg-black object-contain"
               />
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-400">
                 <span className="flex items-center gap-1.5">
                   <Film className="h-3.5 w-3.5 text-sky-400" />
                   <span>
-                    {project.editedVideoUrl &&
-                    project.editedVideoUrl !== project.rawVideoUrl
-                      ? "Video Hasil Render Editor"
-                      : "Video Pratinjau"}
+                    {generatedHdVideo && !videoSrc
+                      ? "Pratinjau Video HD 9:16 (Render Lokal)"
+                      : project.editedVideoUrl &&
+                          project.editedVideoUrl !== project.rawVideoUrl
+                        ? "Video Hasil Render Editor"
+                        : "Video Pratinjau Siap Review"}
                   </span>
                 </span>
-                <span className="font-mono text-slate-300 break-all">
-                  {videoSrc}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadHdVideo(true)}
+                  disabled={renderingHdPct !== null}
+                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600/20 px-2.5 py-1 font-medium text-sky-300 hover:bg-sky-600/30"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>Download Video HD</span>
+                </button>
               </div>
             </div>
           ) : (
             <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/90 p-3.5">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-200">
                 <span className="flex items-center gap-1.5">
                   <Film className="h-4 w-4 text-amber-400" />
                   <span>Pratinjau Paket Produksi Naskah &amp; Adegan (9:16)</span>
                 </span>
-                <span className="font-mono text-[10px] text-emerald-400">
-                  {fullScript?.durationSeconds ??
-                    project.geminiAnalysis?.targetDurationSeconds ??
-                    45}
-                  s Siap Rilis
-                </span>
+                <button
+                  type="button"
+                  disabled={renderingHdPct !== null}
+                  onClick={() => void handleDownloadHdVideo(false)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+                >
+                  {renderingHdPct !== null ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Merender HD {renderingHdPct}%</span>
+                    </>
+                  ) : (
+                    <>
+                      <Video className="h-3.5 w-3.5" />
+                      <span>Putar &amp; Render Video HD 9:16</span>
+                    </>
+                  )}
+                </button>
               </div>
               {fullScript && (
                 <div className="mt-2.5 space-y-2">
@@ -749,6 +909,109 @@ export function ApprovalReportPanel({
               )}
             </div>
           )}
+
+          {/* Review & Evaluasi Kekurangan Sebelum Publish */}
+          <div className="mt-4 space-y-3 rounded-xl border border-amber-500/35 bg-slate-950/90 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+                <ClipboardList className="h-4 w-4 text-amber-400" />
+                <span>Review Video &amp; Evaluasi Kekurangan Sebelum Publish</span>
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  missingAuditCount === 0
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-amber-500/20 text-amber-300"
+                }`}
+              >
+                {missingAuditCount === 0
+                  ? `${auditItems.length}/${auditItems.length} Siap Publish`
+                  : `${missingAuditCount} Hal Perlu Dicek`}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {auditItems.map((item) => (
+                <div
+                  key={item.label}
+                  className="flex flex-col gap-0.5 rounded-lg border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 text-[11px]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-slate-200">{item.label}</span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                        item.ok
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-amber-500/20 text-amber-300"
+                      }`}
+                    >
+                      {item.ok ? "OK" : "KURANG"}
+                    </span>
+                  </div>
+                  {!item.ok && (
+                    <p className="text-[10px] text-amber-300/90">
+                      &bull; {item.missingNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {!readOnly && isPendingApproval && (
+              <div className="space-y-2 border-t border-slate-800 pt-2.5">
+                <p className="text-[11px] font-medium text-slate-300">
+                  Tandai Kekurangan yang Anda Temukan Setelah Review Video:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Audio / VO kurang jelas",
+                    "Hook 3 detik kurang kuat",
+                    "Tempo editing terlalu lambat",
+                    "Teks / Subtitle terlalu kecil",
+                    "Visual / B-roll perlu diganti",
+                    "Caption / CTA kurang menarik",
+                  ].map((tag) => {
+                    const active = selectedDeficiencies.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleDeficiencyTag(tag)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-medium transition-colors ${
+                          active
+                            ? "border-rose-500/60 bg-rose-950/60 text-rose-200"
+                            : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                        }`}
+                      >
+                        {active ? `✓ ${tag}` : `+ ${tag}`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <textarea
+                    rows={2}
+                    value={revisionNotes}
+                    onChange={(e) => setRevisionNotes(e.target.value)}
+                    placeholder="Tulis catatan evaluasi Anda jika ada yang kurang sebelum publish..."
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none"
+                  />
+                  {revisionNotes.trim() && (
+                    <button
+                      type="button"
+                      disabled={submittingAction || Boolean(busyStage)}
+                      onClick={() => void onRequestRevision(project.id, revisionNotes.trim())}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-950/40 px-3 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-rose-900/50 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Kirim Evaluasi Ini ke Editor (Revisi)</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Gemini Highlight & FFmpeg Summary */}
           {project.geminiAnalysis && (
@@ -868,25 +1131,33 @@ export function ApprovalReportPanel({
             )}
           </form>
 
-          {/* Paket Siap Upload (100% Aman untuk Akun Creator) */}
+          {/* Paket Siap Upload & Download Video HD */}
           <div className="mt-5 space-y-2.5 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
                 <Share2 className="h-3.5 w-3.5 text-sky-400" />
-                <span>Paket Siap Upload (100% Aman + Pilih Sound Viral)</span>
+                <span>Paket Siap Upload &amp; Download Video HD</span>
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {videoSrc && (
-                <a
-                  href={videoSrc}
-                  download
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Unduh Video</span>
-                </a>
-              )}
+              <button
+                type="button"
+                disabled={renderingHdPct !== null}
+                onClick={() => void handleDownloadHdVideo(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-60"
+              >
+                {renderingHdPct !== null ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Render HD {renderingHdPct}%</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download Video HD</span>
+                  </>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => void handleCopyCaptionAndTags()}
@@ -920,40 +1191,44 @@ export function ApprovalReportPanel({
             </div>
           </div>
 
-          {/* Owner Manual Decision Controls */}
+          {/* Owner Manual Decision & Destination Picker */}
           {isPendingApproval && !readOnly && (
             <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
               <div>
-                <p className="mb-2 text-xs font-medium text-slate-300">
-                  Pilih Jalur Distribusi Setelah Anda Setujui:
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Mau Publish Video ke Mana? (Pilih Satu atau Beberapa)</span>
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(
                     [
                       {
-                        id: "manual_pack",
-                        label: "Paket Siap Upload (Aman)",
-                        connected: true,
-                      },
-                      {
                         id: "tiktok",
                         label: `TikTok (${socialSummary?.tiktokMode === "direct" ? "Direct" : "Draft"})`,
+                        sub: "Akun TikTok Anda",
                         connected: Boolean(socialSummary?.tiktokConnected),
-                      },
-                      {
-                        id: "instagram",
-                        label: "Instagram Reels",
-                        connected: Boolean(socialSummary?.instagramConnected),
+                        badgeOff: "Manual",
                       },
                       {
                         id: "facebook",
-                        label: "Facebook Page / Reels",
+                        label: "Facebook",
+                        sub: "Facebook Page / Reels",
                         connected: Boolean(socialSummary?.facebookConnected),
+                        badgeOff: "Manual",
                       },
                       {
-                        id: "webhook",
-                        label: "Webhook (n8n / Make)",
-                        connected: Boolean(socialSummary?.webhookConnected),
+                        id: "instagram",
+                        label: "Instagram",
+                        sub: "Instagram Reels",
+                        connected: Boolean(socialSummary?.instagramConnected),
+                        badgeOff: "Manual",
+                      },
+                      {
+                        id: "download_hd",
+                        label: "Download Video HD",
+                        sub: "Simpan ke HP / Laptop",
+                        connected: true,
+                        badgeOff: "Siap HD",
                       },
                     ] as const
                   ).map((item) => {
@@ -961,20 +1236,27 @@ export function ApprovalReportPanel({
                     return (
                       <label
                         key={item.id}
-                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] transition-colors ${
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
                           checked
-                            ? "border-emerald-500/50 bg-emerald-950/25 text-slate-100"
-                            : "border-slate-800 bg-slate-950 text-slate-400"
+                            ? "border-emerald-500/60 bg-emerald-950/30 text-slate-100"
+                            : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700"
                         }`}
                       >
-                        <span className="flex items-center gap-2">
+                        <span className="flex items-center gap-2.5">
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => togglePlatform(item.id)}
-                            className="h-3.5 w-3.5 rounded accent-emerald-500"
+                            className="h-4 w-4 rounded accent-emerald-500"
                           />
-                          <span>{item.label}</span>
+                          <span className="flex flex-col">
+                            <span className="font-semibold text-slate-100">
+                              {item.label}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {item.sub}
+                            </span>
+                          </span>
                         </span>
                         <span
                           className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
@@ -983,18 +1265,43 @@ export function ApprovalReportPanel({
                               : "bg-slate-800 text-slate-400"
                           }`}
                         >
-                          {item.connected ? "Terkonek" : "Manual"}
+                          {item.id === "download_hd"
+                            ? "Siap HD"
+                            : item.connected
+                              ? "Aktif"
+                              : item.badgeOff}
                         </span>
                       </label>
                     );
                   })}
                 </div>
+
+                {socialSummary?.webhookConnected && (
+                  <label className="mt-2 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-[11px] text-slate-300">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedPlatforms.includes("webhook")}
+                        onChange={() => togglePlatform("webhook")}
+                        className="h-3.5 w-3.5 rounded accent-emerald-500"
+                      />
+                      <span>Webhook Otomatis (n8n / Make)</span>
+                    </span>
+                    <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">
+                      Aktif
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  disabled={submittingAction || Boolean(busyStage)}
+                  disabled={
+                    submittingAction ||
+                    Boolean(busyStage) ||
+                    renderingHdPct !== null
+                  }
                   onClick={() => void handleApproveClick()}
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-50"
                 >
@@ -1003,7 +1310,9 @@ export function ApprovalReportPanel({
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
-                  <span>Setujui &amp; Buka Kunci Publisher</span>
+                  <span>
+                    Setujui &amp; Publish ({selectedPlatforms.length} Tujuan)
+                  </span>
                 </button>
 
                 <button
