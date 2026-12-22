@@ -24,17 +24,24 @@ export function resolveGeminiApiKey(headerKey?: string | null): string | null {
 }
 
 export function parseDurationFromInstruction(instruction: string): number {
-  const match = instruction.match(/(\d{1,3})\s*(detik|s|sec|second|seconds)/i);
-  if (match) {
-    const val = Number.parseInt(match[1], 10);
-    if (!Number.isNaN(val) && val >= 10 && val <= 180) return val;
+  const secMatch = instruction.match(/(\d{1,3})\s*(detik|dtk|s|sec|second|seconds)/i);
+  if (secMatch) {
+    const val = Number.parseInt(secMatch[1], 10);
+    if (!Number.isNaN(val) && val >= 5 && val <= 600) return val;
   }
-  const minMatch = instruction.match(/(\d{1,2})\s*(menit|min|minute)/i);
+  const minMatch = instruction.match(/(\d{1,2})\s*(menit|mnt|min|minute|minutes)/i);
   if (minMatch) {
     const mins = Number.parseInt(minMatch[1], 10);
-    if (!Number.isNaN(mins) && mins >= 1 && mins <= 3) return mins * 60;
+    if (!Number.isNaN(mins) && mins >= 1 && mins <= 10) return mins * 60;
   }
   return 45;
+}
+
+function formatMmSs(totalSec: number): string {
+  const clamped = Math.max(0, Math.round(totalSec));
+  const m = Math.floor(clamped / 60);
+  const s = clamped % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 function guessMimeType(urlOrPath: string): string {
@@ -142,7 +149,7 @@ function buildFallbackAnalysis(params: {
   const baseHighlights: HighlightSegment[] = [
     {
       start: "00:00",
-      end: `00:${String(part1).padStart(2, "0")}`,
+      end: formatMmSs(part1),
       startSeconds: 0,
       endSeconds: part1,
       label: "Hook Visual Pembuka",
@@ -399,31 +406,31 @@ export async function generateFullScriptWithGemini(params: {
     params.analysis.targetDurationSeconds ||
     45;
 
-  const t1 = Math.max(3, Math.round(dur * 0.12));
-  const t2 = Math.max(t1 + 6, Math.round(dur * 0.45));
-  const t3 = Math.max(t2 + 6, Math.round(dur * 0.82));
+  const t1 = Math.max(2, Math.round(dur * 0.14));
+  const t2 = Math.max(t1 + 2, Math.round(dur * 0.48));
+  const t3 = Math.max(t2 + 2, Math.round(dur * 0.82));
 
   const fallbackScenes: ScriptSceneItem[] = [
     {
-      timeRange: `00:00 - 00:${String(t1).padStart(2, "0")}`,
+      timeRange: `00:00 - ${formatMmSs(t1)}`,
       visual: "Close-up wajah/layar dengan teks besar muncul cepat",
       voiceOver: params.selectedIdea.hook,
       motionText: "HOOK: STOP SCROLL!",
     },
     {
-      timeRange: `00:${String(t1).padStart(2, "0")} - 00:${String(t2).padStart(2, "0")}`,
+      timeRange: `${formatMmSs(t1)} - ${formatMmSs(t2)}`,
       visual: "Screen recording / demo inti poin 1 & 2 dengan zoom dinamis",
       voiceOver: `Pertama, pahami inti dari ${params.selectedIdea.title} agar hasilnya langsung terasa.`,
       motionText: "LANGKAH 1 & 2",
     },
     {
-      timeRange: `00:${String(t2).padStart(2, "0")} - 00:${String(t3).padStart(2, "0")}`,
+      timeRange: `${formatMmSs(t2)} - ${formatMmSs(t3)}`,
       visual: "Tampilkan contoh hasil nyata & perbandingan cepat",
       voiceOver: `Lihat perbedaannya setelah diterapkan — jauh lebih rapi, cepat, dan siap dipakai harian.`,
       motionText: "HASIL NYATA",
     },
     {
-      timeRange: `00:${String(t3).padStart(2, "0")} - 00:${String(dur).padStart(2, "0")}`,
+      timeRange: `${formatMmSs(t3)} - ${formatMmSs(dur)}`,
       visual: "Arahkan ke kolom komentar & tombol Save",
       voiceOver: "Save video ini biar nggak lupa, dan tulis mau dibahas topik apa lagi di komentar!",
       motionText: "SAVE & KOMENTAR!",
@@ -460,11 +467,11 @@ export async function generateFullScriptWithGemini(params: {
       `Perintah Target: ${params.analysis.targetInstruction}`,
       `Ide Terpilih Owner: ${params.selectedIdea.title} (${params.selectedIdea.angle})`,
       `Hook Awal: ${params.selectedIdea.hook}`,
-      `Target Durasi Video: ${dur} detik.`,
+      `Target Durasi Video: tepat ${dur} detik (mulai 00:00 sampai ${formatMmSs(dur)}).`,
       params.revisionNotes
         ? `Catatan Revisi Naskah Owner: ${params.revisionNotes}`
         : "",
-      "Susun naskah lengkap dibagi menjadi 4 segmen adegan berurutan (timeRange, visual, voiceOver, motionText), CTA penutup, caption TikTok, dan 5 hashtag SEO relevan berbahasa Indonesia.",
+      `Susun naskah lengkap dibagi menjadi ${dur >= 60 ? "5 hingga 6" : "4"} segmen adegan berurutan yang rentang timeRange-nya mencakup penuh dari 00:00 hingga ${formatMmSs(dur)} (timeRange, visual, voiceOver berbahasa Indonesia natural untuk dibacakan TTS, motionText), CTA penutup, caption TikTok, dan 5 hashtag SEO relevan berbahasa Indonesia.`,
     ]
       .filter(Boolean)
       .join("\n");

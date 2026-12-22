@@ -142,6 +142,7 @@ export function ApprovalReportPanel({
   const [submittingAction, setSubmittingAction] = useState(false);
   const [copiedPack, setCopiedPack] = useState(false);
   const [renderingHdPct, setRenderingHdPct] = useState<number | null>(null);
+  const [renderingHdLabel, setRenderingHdLabel] = useState<string | null>(null);
   const [generatedHdVideo, setGeneratedHdVideo] = useState<{
     url: string;
     filename: string;
@@ -343,9 +344,11 @@ export function ApprovalReportPanel({
     }
 
     setRenderingHdPct(0);
+    setRenderingHdLabel("Menyiapkan Voice-Over AI & musik...");
     try {
-      const rendered = await renderStoryboardHdVideo(project, (pct) => {
+      const rendered = await renderStoryboardHdVideo(project, (pct, label) => {
         setRenderingHdPct(pct);
+        if (label) setRenderingHdLabel(label);
       });
       setGeneratedHdVideo({ url: rendered.url, filename: rendered.filename });
       if (triggerDownload) {
@@ -359,6 +362,7 @@ export function ApprovalReportPanel({
       );
     } finally {
       setRenderingHdPct(null);
+      setRenderingHdLabel(null);
     }
   }
 
@@ -881,12 +885,20 @@ export function ApprovalReportPanel({
                   {renderingHdPct !== null ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Merender HD {renderingHdPct}%</span>
+                      <span>
+                        {renderingHdLabel || `Merender HD ${renderingHdPct}%`}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Video className="h-3.5 w-3.5" />
-                      <span>Putar &amp; Render Video HD 9:16</span>
+                      <span>
+                        Render &amp; Putar Video HD (
+                        {fullScript?.durationSeconds ??
+                          project.geminiAnalysis?.targetDurationSeconds ??
+                          45}
+                        s + Suara)
+                      </span>
                     </>
                   )}
                 </button>
