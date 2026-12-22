@@ -379,11 +379,27 @@ async function publishToFacebook(
   }
 
   try {
+    // Resolve Page Access Token from User Access Token if available (required by /{pageId}/videos)
+    let pageToken = metaToken;
+    try {
+      const ptRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(fbPageId)}?fields=access_token&access_token=${encodeURIComponent(metaToken)}`
+      );
+      const ptData = (await ptRes.json().catch(() => ({}))) as {
+        access_token?: string;
+      };
+      if (ptRes.ok && ptData.access_token) {
+        pageToken = ptData.access_token;
+      }
+    } catch {
+      // Fallback cleanly to supplied token
+    }
+
     const params = new URLSearchParams({
       file_url: videoUrl,
       title: project.title,
       description: buildCaptionWithTags(project),
-      access_token: metaToken,
+      access_token: pageToken,
     });
     const res = await fetch(
       `https://graph.facebook.com/v21.0/${encodeURIComponent(fbPageId)}/videos`,
