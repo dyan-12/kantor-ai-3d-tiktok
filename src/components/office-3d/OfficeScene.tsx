@@ -957,6 +957,7 @@ interface MotionAnimInput {
   stridePhase: number;
   prop: HeldPropKind;
   watchTv: boolean;
+  pingPongLive: boolean;
 }
 
 function HumanAvatar({
@@ -996,6 +997,7 @@ function HumanAvatar({
       stridePhase: 0,
       prop: "none",
       watchTv: false,
+      pingPongLive: false,
     };
 
     const sit = motion.sitBlend;
@@ -1073,15 +1075,23 @@ function HumanAvatar({
           headRef.current.rotation.y = Math.sin(t * 1.2) * 0.08;
         }
       } else if (motion.prop === "paddle" || agent.activity === "Main Game") {
-        // Swinging pingpong paddle cleanly during rally
-        if (rightArmRef.current) {
-          rightArmRef.current.rotation.x = -0.88 + Math.sin(t * 5.2) * 0.42;
+        // ONLY swing paddle when BOTH sides have real players at the table; otherwise hold calmly at rest
+        if (motion.pingPongLive && motion.prop === "paddle") {
+          if (rightArmRef.current) {
+            rightArmRef.current.rotation.x = -0.88 + Math.sin(t * 5.2) * 0.42;
+          }
+          if (headRef.current) {
+            headRef.current.rotation.y = Math.sin(t * 2.6) * 0.18;
+            headRef.current.rotation.x = 0.08;
+          }
+        } else {
+          if (rightArmRef.current) rightArmRef.current.rotation.x = -0.28;
+          if (headRef.current) {
+            headRef.current.rotation.y = Math.sin(t * 0.9) * 0.12;
+            headRef.current.rotation.x = 0.04;
+          }
         }
-        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.35;
-        if (headRef.current) {
-          headRef.current.rotation.y = Math.sin(t * 2.6) * 0.18;
-          headRef.current.rotation.x = 0.08;
-        }
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.3;
       } else if (motion.prop === "coffee" || agent.activity === "Ngopi") {
         // Sipping coffee & turning to converse with friends (or watch TV)
         if (rightArmRef.current) {
@@ -1506,86 +1516,6 @@ function WorkstationFurniture({
   );
 }
 
-function PingPongTable3D({ active }: { active: boolean }) {
-  const ballRef = useRef<THREE.Mesh>(null);
-  const paddleLRef = useRef<THREE.Mesh>(null);
-  const paddleRRef = useRef<THREE.Mesh>(null);
-  const tRef = useRef(0);
-
-  useFrame((_, delta) => {
-    if (!active) {
-      if (ballRef.current) ballRef.current.position.set(0, 0.64, 0);
-      if (paddleLRef.current) paddleLRef.current.position.set(-0.76, 0.72, 0);
-      if (paddleRRef.current) paddleRRef.current.position.set(0.76, 0.72, 0);
-      return;
-    }
-    tRef.current += delta;
-    const t = tRef.current;
-    const speed = 3.2;
-    const phase = t * speed;
-    // Oscillate ball smoothly from x=-0.65 to x=+0.65 over the center net
-    const x = Math.sin(phase) * 0.65;
-    const z = Math.sin(phase * 0.7) * 0.22;
-    const bounce = Math.abs(Math.sin(phase * 2));
-    const y = 0.64 + bounce * 0.22;
-
-    if (ballRef.current) {
-      ballRef.current.position.set(x, y, z);
-    }
-    if (paddleLRef.current) {
-      paddleLRef.current.position.set(-0.78, 0.74, z * 0.8);
-      paddleLRef.current.rotation.z = Math.sin(phase) * 0.35;
-    }
-    if (paddleRRef.current) {
-      paddleRRef.current.position.set(0.78, 0.74, z * 0.8);
-      paddleRRef.current.rotation.z = -Math.sin(phase) * 0.35;
-    }
-  });
-
-  return (
-    <group position={[-6.4, 6.4, -2.1]}>
-      {/* Green Pingpong Tabletop */}
-      <mesh position={[0, 0.56, 0]} castShadow>
-        <boxGeometry args={[1.56, 0.08, 1.02]} />
-        <meshStandardMaterial color="#15803d" roughness={0.35} />
-      </mesh>
-      {/* Crisp White Border Markings */}
-      <mesh position={[0, 0.602, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.45, 0.465, 4]} />
-        <meshBasicMaterial color="#f8fafc" />
-      </mesh>
-      {/* Center Mesh Net */}
-      <mesh position={[0, 0.65, 0]}>
-        <boxGeometry args={[0.03, 0.12, 1.04]} />
-        <meshStandardMaterial color="#f8fafc" transparent opacity={0.85} />
-      </mesh>
-      {/* Table Support Base */}
-      <mesh position={[0, 0.28, 0]}>
-        <boxGeometry args={[1.0, 0.52, 0.65]} />
-        <meshStandardMaterial color="#1e293b" />
-      </mesh>
-      {/* Live Animated Pingpong Ball */}
-      <mesh ref={ballRef} position={[0, 0.76, 0]} castShadow>
-        <sphereGeometry args={[0.042, 10, 10]} />
-        <meshStandardMaterial
-          color="#fb923c"
-          emissive="#f97316"
-          emissiveIntensity={0.7}
-        />
-      </mesh>
-      {/* Left & Right Table Paddles */}
-      <mesh ref={paddleLRef} position={[-0.78, 0.74, 0]}>
-        <boxGeometry args={[0.02, 0.15, 0.14]} />
-        <meshStandardMaterial color="#ef4444" />
-      </mesh>
-      <mesh ref={paddleRRef} position={[0.78, 0.74, 0]}>
-        <boxGeometry args={[0.02, 0.15, 0.14]} />
-        <meshStandardMaterial color="#3b82f6" />
-      </mesh>
-    </group>
-  );
-}
-
 type RoamPhase =
   | "AT_SPOT"
   | "STANDING_UP"
@@ -1785,6 +1715,9 @@ function OfficeWorldSimulation({
   }, [activeScreenTex, offScreenTex]);
 
   const cabinRef = useRef<THREE.Group>(null);
+  const ppBallRef = useRef<THREE.Mesh>(null);
+  const ppRestPaddleLRef = useRef<THREE.Mesh>(null);
+  const ppRestPaddleRRef = useRef<THREE.Mesh>(null);
   const liftDoorRefs = useRef<
     Record<number, { left: THREE.Mesh | null; right: THREE.Mesh | null }>
   >({});
@@ -2174,6 +2107,35 @@ function OfficeWorldSimulation({
       if (doors.right) doors.right.position.x = 0.37 + slide;
     }
 
+    // Determine in real time whether BOTH sides of the pingpong table physically have players standing ready!
+    let leftAtTable = 0;
+    let rightAtTable = 0;
+    for (const r of Object.values(roamMapRef.current)) {
+      if (r.phase === "AT_SPOT" && r.finalProp === "paddle" && r.currentFloor === 3) {
+        if (r.pos.x < -6.4) leftAtTable += 1;
+        else rightAtTable += 1;
+      }
+    }
+    const isPingPongLiveNow = leftAtTable >= 1 && rightAtTable >= 1;
+
+    if (ppRestPaddleLRef.current && ppRestPaddleRRef.current) {
+      // Show resting paddles flat on top of table ONLY when match is NOT live (players hold their own when live)
+      ppRestPaddleLRef.current.visible = !isPingPongLiveNow;
+      ppRestPaddleRRef.current.visible = !isPingPongLiveNow;
+    }
+    if (ppBallRef.current) {
+      if (isPingPongLiveNow) {
+        const phase = t * 3.2;
+        ppBallRef.current.position.set(
+          Math.sin(phase) * 0.65,
+          0.64 + Math.abs(Math.sin(phase * 2)) * 0.22,
+          Math.sin(phase * 0.7) * 0.22
+        );
+      } else {
+        ppBallRef.current.position.set(0, 0.64, 0.22);
+      }
+    }
+
     // 2. Step each employee
     for (const item of baseAssignments) {
       const id = item.agent.id;
@@ -2183,11 +2145,14 @@ function OfficeWorldSimulation({
 
       let walkingNow = false;
 
+      // Active/waiting Pingpong players stay committed to their match so nobody is abandoned playing solo!
       const isIdleRoamer =
         item.agent.status === "IDLE" &&
         item.agent.activity !== "Kerja" &&
         item.agent.id !== "tiktok-publisher" &&
-        item.agent.id !== "ceo-orchestrator";
+        item.agent.id !== "ceo-orchestrator" &&
+        item.gameRole !== "player" &&
+        item.gameRole !== "waiting-opponent";
 
       if (isIdleRoamer && roam.phase === "AT_SPOT" && t > roam.nextChangeAt) {
         roam.nextChangeAt = t + 10 + Math.random() * 12;
@@ -2441,6 +2406,7 @@ function OfficeWorldSimulation({
         stridePhase: roam.stridePhase,
         prop: roam.phase === "AT_SPOT" ? roam.finalProp : "none",
         watchTv: roam.phase === "AT_SPOT" ? roam.finalWatchTv : false,
+        pingPongLive: isPingPongLiveNow,
       } satisfies MotionAnimInput;
       grp.position.copy(roam.pos);
       grp.rotation.y = roam.rotY;
@@ -2557,6 +2523,51 @@ function OfficeWorldSimulation({
 
   return (
     <>
+      {/* Real Pingpong Table (ball & resting paddles stay 100% still unless BOTH sides have live players!) */}
+      <group position={[-6.4, 6.4, -2.1]}>
+        <mesh position={[0, 0.56, 0]} castShadow>
+          <boxGeometry args={[1.56, 0.08, 1.02]} />
+          <meshStandardMaterial color="#15803d" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.602, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.45, 0.465, 4]} />
+          <meshBasicMaterial color="#f8fafc" />
+        </mesh>
+        <mesh position={[0, 0.65, 0]}>
+          <boxGeometry args={[0.03, 0.12, 1.04]} />
+          <meshStandardMaterial color="#f8fafc" transparent opacity={0.85} />
+        </mesh>
+        <mesh position={[0, 0.28, 0]}>
+          <boxGeometry args={[1.0, 0.52, 0.65]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+        <mesh ref={ppBallRef} position={[0, 0.64, 0.22]} castShadow>
+          <sphereGeometry args={[0.042, 10, 10]} />
+          <meshStandardMaterial
+            color="#fb923c"
+            emissive="#f97316"
+            emissiveIntensity={0.7}
+          />
+        </mesh>
+        {/* Paddles resting flat on the tabletop when nobody is playing */}
+        <mesh
+          ref={ppRestPaddleLRef}
+          position={[-0.5, 0.612, 0.16]}
+          rotation={[Math.PI / 2, 0, 0.35]}
+        >
+          <cylinderGeometry args={[0.085, 0.085, 0.02, 12]} />
+          <meshStandardMaterial color="#ef4444" />
+        </mesh>
+        <mesh
+          ref={ppRestPaddleRRef}
+          position={[0.5, 0.612, -0.16]}
+          rotation={[Math.PI / 2, 0, -0.35]}
+        >
+          <cylinderGeometry args={[0.085, 0.085, 0.02, 12]} />
+          <meshStandardMaterial color="#3b82f6" />
+        </mesh>
+      </group>
+
       {/* Central Glass Elevator Shaft + Sliding Doors on Every Floor */}
       <group position={[0, 0, 1.6]}>
         {/* Glass side & back walls of shaft (open front z=+0.82 has sliding doors) */}
@@ -2876,11 +2887,9 @@ function FloorDeck({
 }
 
 function OfficeBuilding3D({
-  hasActivePingPong,
   onSelectRoom,
   onSelectPreset,
 }: {
-  hasActivePingPong: boolean;
   onSelectRoom: (roomId: RoomId) => void;
   onSelectPreset: (preset: CameraPreset) => void;
 }) {
@@ -2916,7 +2925,6 @@ function OfficeBuilding3D({
         <planeGeometry args={[3.3, 7.0]} />
         <meshStandardMaterial color="#141129" roughness={0.6} />
       </mesh>
-      <PingPongTable3D active={hasActivePingPong} />
       {[-7.5, -6.7].map((ax, i) => (
         <mesh key={i} position={[ax, 7.15, -5.8]} castShadow>
           <boxGeometry args={[0.65, 1.45, 0.6]} />
@@ -3227,19 +3235,6 @@ export default function OfficeScene({
   onSelectRoom,
   onSelectPreset,
 }: OfficeSceneProps) {
-  const hasActivePingPong = useMemo(
-    () =>
-      agents.filter(
-        (a) =>
-          a.status === "IDLE" &&
-          a.activity === "Main Game" &&
-          a.id !== "tiktok-publisher" &&
-          a.id !== "ceo-orchestrator" &&
-          a.id !== "lobby-admin"
-      ).length >= 2,
-    [agents]
-  );
-
   const [webglSupported] = useState(() => {
     if (typeof window === "undefined") return true;
     try {
@@ -3328,7 +3323,6 @@ export default function OfficeScene({
         <pointLight position={[0, 2.2, 2]} intensity={0.8} color="#e0f2fe" />
 
         <OfficeBuilding3D
-          hasActivePingPong={hasActivePingPong}
           onSelectRoom={onSelectRoom}
           onSelectPreset={onSelectPreset}
         />
