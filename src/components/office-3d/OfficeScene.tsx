@@ -1661,16 +1661,201 @@ function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | nu
 }
 
 function corridorLaneX(x: number): number {
-  return x >= 0 ? 1.2 : -1.2;
+  return x >= 0 ? 1.25 : -1.25;
 }
 
-// Physical safety check: elevator shaft box spans x in [-0.95, 0.95], z in [0.65, 2.6]
+// Physical safety check: elevator shaft box spans x in [-1.02, 1.02], z in [0.6, 2.65]
 function isInsideLiftShaftBox(x: number, z: number): boolean {
-  return Math.abs(x) < 0.98 && z > 0.62 && z < 2.62;
+  return Math.abs(x) < 1.02 && z > 0.6 && z < 2.65;
 }
 
-// Strict non-clipping path through exact room doors, front balcony corridor mouth (z=3.85), and corridor lanes
-// Guaranteed NEVER to cut through the central elevator shaft or any glass wall!
+interface ObstacleBox {
+  floor: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+// Exact AABBs for every desk tabletop and room table across all 3 floors (margin 0.2m)
+const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
+  const boxes: ObstacleBox[] = [];
+  const floorBySpotId = (id: string): number => {
+    if (
+      id.startsWith("ceo") ||
+      id.startsWith("creative") ||
+      id.startsWith("strategy") ||
+      id.startsWith("audio") ||
+      id.startsWith("game")
+    ) {
+      return 3;
+    }
+    if (
+      id.startsWith("video-editor") ||
+      id.startsWith("motion") ||
+      id.startsWith("lounge-coffee") ||
+      id.startsWith("pantry-eat")
+    ) {
+      return 2;
+    }
+    return 1;
+  };
+
+  for (const [id, spot] of Object.entries(WORK_SPOTS)) {
+    if (spot.pose !== "desk") continue;
+    const fl = floorBySpotId(id);
+    // Desk tabletop center sits 0.56m in front of chair (+Z local rotated by spot.rotationY)
+    const cx = spot.position[0] + Math.sin(spot.rotationY) * 0.56;
+    const cz = spot.position[2] + Math.cos(spot.rotationY) * 0.56;
+    const facingX = Math.abs(Math.sin(spot.rotationY)) > 0.5;
+    const halfX = facingX ? 0.52 : 0.86;
+    const halfZ = facingX ? 0.86 : 0.52;
+    boxes.push({
+      floor: fl,
+      minX: cx - halfX,
+      maxX: cx + halfX,
+      minZ: cz - halfZ,
+      maxZ: cz + halfZ,
+    });
+  }
+
+  // Static tables, counters, sofas & stages
+  boxes.push(
+    // L3 Pingpong table [-6.4, -2.1]
+    { floor: 3, minX: -7.25, maxX: -5.55, minZ: -2.75, maxZ: -1.45 },
+    // L3 Gaming sofa [-6.8, 0.3]
+    { floor: 3, minX: -7.95, maxX: -5.65, minZ: -0.15, maxZ: 0.78 },
+    // L3 Karaoke sofa [4.95, -3.25]
+    { floor: 3, minX: 3.55, maxX: 6.35, minZ: -3.72, maxZ: -2.78 },
+    // L3 Front-right sofa [4.65, 5.1]
+    { floor: 3, minX: 3.25, maxX: 6.05, minZ: 4.65, maxZ: 5.58 },
+    // L2 Coffee counter [-4.0, 5.85]
+    { floor: 2, minX: -5.55, maxX: -2.45, minZ: 5.4, maxZ: 6.3 },
+    // L2 Coffee sofa [-6.85, 5.1]
+    { floor: 2, minX: -8.0, maxX: -5.7, minZ: 4.65, maxZ: 5.58 },
+    // L2 Dining table [4.65, 5.2]
+    { floor: 2, minX: 3.2, maxX: 6.1, minZ: 4.72, maxZ: 5.68 },
+    // L1 Reception desk [-5.2, 6.0]
+    { floor: 1, minX: -6.35, maxX: -4.05, minZ: 5.58, maxZ: 6.42 },
+    // L1 Front-right sofa [4.65, 5.1]
+    { floor: 1, minX: 3.25, maxX: 6.05, minZ: 4.65, maxZ: 5.58 }
+  );
+
+  return boxes;
+})();
+
+// Push a walking employee smoothly outside any desk or table AABB (except right at their target chair/seat)
+function resolveFloorObstacles(
+  floor: number,
+  pos: THREE.Vector3,
+  destPos: THREE.Vector3
+) {
+  if (Math.hypot(pos.x - destPos.x, pos.z - destPos.z) < 0.72) return;
+  for (const box of FLOOR_OBSTACLES) {
+    if (box.floor !== floor) continue;
+    if (
+      pos.x > box.minX &&
+      pos.x < box.maxX &&
+      pos.z > box.minZ &&
+      pos.z < box.maxZ
+    ) {
+      const dLeft = Math.abs(pos.x - box.minX);
+      const dRight = Math.abs(box.maxX - pos.x);
+      const dTop = Math.abs(pos.z - box.minZ);
+      const dBottom = Math.abs(box.maxZ - pos.z);
+      const minD = Math.min(dLeft, dRight, dTop, dBottom);
+      if (minD === dLeft) pos.x = box.minX - 0.02;
+      else if (minD === dRight) pos.x = box.maxX + 0.02;
+      else if (minD === dTop) pos.z = box.minZ - 0.02;
+      else pos.z = box.maxZ + 0.02;
+    }
+  }
+}
+
+// Aisle helper inside rooms so characters walk between desk rows instead of cutting across desks
+function appendRoomAisleExit(
+  steps: WaypointStep[],
+  floor: number,
+  fromPos: THREE.Vector3,
+  door: RoomDoorDef
+) {
+  const y = FLOOR_Y[floor];
+  if (floor === 3 && fromPos.x < -4.85 && fromPos.z < -0.65) {
+    steps.push({ pos: new THREE.Vector3(-5.8, y, 0.55), kind: "walk" });
+  } else if (floor === 3 && fromPos.x > 1.6 && fromPos.z >= -2.1) {
+    // Studio Suara desks at x=6.4 -> clear vertical aisle x=4.6 before door
+    steps.push({ pos: new THREE.Vector3(4.6, y, fromPos.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
+  } else if (floor === 3 && fromPos.x > 1.6 && fromPos.z < -2.1) {
+    // Ruang Karaoke -> clear behind/front of sofa at z=-4.2
+    if (fromPos.z > -3.5) {
+      steps.push({ pos: new THREE.Vector3(fromPos.x, y, -2.55), kind: "walk" });
+    }
+    steps.push({ pos: new THREE.Vector3(2.8, y, door.z), kind: "walk" });
+  } else if (floor === 2) {
+    // L2 Editing (-6.4) & Motion (+6.4) -> step into center room aisle ±4.6
+    const aisleX = fromPos.x < 0 ? -4.6 : 4.6;
+    steps.push({ pos: new THREE.Vector3(aisleX, y, fromPos.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(aisleX, y, door.z), kind: "walk" });
+  } else if (floor === 1 && fromPos.x < -1.6) {
+    // L1 Riset desks at z=-2.8 (facing +Z) & z=-0.4 (facing -Z) -> central row aisle z=-1.55
+    const aisleZ = fromPos.z < -1.6 ? -3.55 : 0.65;
+    steps.push({ pos: new THREE.Vector3(fromPos.x, y, aisleZ), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(-2.35, y, aisleZ), kind: "walk" });
+  } else if (floor === 1 && fromPos.x > 1.6) {
+    // L1 SEO/QC -> clear horizontal aisles (z=-3.55, z=0.65) & vertical aisle x=4.6
+    const aisleZ = fromPos.z < -1.6 ? -3.55 : fromPos.z < 1.2 ? 0.65 : 0.65;
+    if (fromPos.z > 2.6) {
+      // Publisher at [6.3, 0, 3.1] -> aisle x=4.7 first
+      steps.push({ pos: new THREE.Vector3(4.7, y, fromPos.z), kind: "walk" });
+      steps.push({ pos: new THREE.Vector3(4.7, y, 0.65), kind: "walk" });
+    } else {
+      steps.push({ pos: new THREE.Vector3(fromPos.x, y, aisleZ), kind: "walk" });
+      steps.push({ pos: new THREE.Vector3(4.6, y, aisleZ), kind: "walk" });
+    }
+    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
+  }
+}
+
+function appendRoomAisleEntry(
+  steps: WaypointStep[],
+  floor: number,
+  toPos: THREE.Vector3,
+  door: RoomDoorDef
+) {
+  const y = FLOOR_Y[floor];
+  if (floor === 3 && toPos.x < -4.85 && toPos.z < -0.65) {
+    steps.push({ pos: new THREE.Vector3(-5.8, y, 0.55), kind: "walk" });
+  } else if (floor === 3 && toPos.x > 1.6 && toPos.z >= -2.1) {
+    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(4.6, y, toPos.z), kind: "walk" });
+  } else if (floor === 3 && toPos.x > 1.6 && toPos.z < -2.1) {
+    steps.push({ pos: new THREE.Vector3(2.8, y, door.z), kind: "walk" });
+    if (toPos.z > -3.5) {
+      steps.push({ pos: new THREE.Vector3(toPos.x, y, -2.55), kind: "walk" });
+    }
+  } else if (floor === 2) {
+    const aisleX = toPos.x < 0 ? -4.6 : 4.6;
+    steps.push({ pos: new THREE.Vector3(aisleX, y, door.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(aisleX, y, toPos.z), kind: "walk" });
+  } else if (floor === 1 && toPos.x < -1.6) {
+    const aisleZ = toPos.z < -1.6 ? -3.55 : 0.65;
+    steps.push({ pos: new THREE.Vector3(-2.35, y, aisleZ), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(toPos.x, y, aisleZ), kind: "walk" });
+  } else if (floor === 1 && toPos.x > 1.6) {
+    const aisleZ = toPos.z < -1.6 ? -3.55 : 0.65;
+    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(4.6, y, aisleZ), kind: "walk" });
+    if (toPos.z > 2.6) {
+      steps.push({ pos: new THREE.Vector3(4.7, y, toPos.z), kind: "walk" });
+    } else {
+      steps.push({ pos: new THREE.Vector3(toPos.x, y, aisleZ), kind: "walk" });
+    }
+  }
+}
+
+// Strict non-clipping path through exact room aisles, room doors, front balcony corridor mouth, and corridor lanes
+// Guaranteed NEVER to cut through desks, tables, elevator shaft, or glass walls!
 function buildDoorAwarePath(
   fromPos: THREE.Vector3,
   fromFloor: number,
@@ -1687,64 +1872,55 @@ function buildDoorAwarePath(
   let curLaneX = exitX;
   let curLaneZ = fromPos.z;
 
-  // Step 1: Exit starting zone safely onto lane curLaneX inside central corridor
+  // Step 1: Exit starting zone cleanly via room aisles & exact doorway
   if (fromDoor) {
     const insideX = fromDoor.side === "left" ? -2.25 : 2.25;
-    if (fromFloor === 3 && fromPos.x < -4.85 && fromPos.z < -0.65) {
-      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.55), kind: "walk" });
-    }
+    appendRoomAisleExit(steps, fromFloor, fromPos, fromDoor);
     steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
     curLaneZ = fromDoor.z;
   } else if (fromPos.z > 3.68) {
-    // Front open balcony -> MUST enter central corridor through corridor mouth (z = 3.85) to clear z=3.7 front glass!
     if (Math.abs(fromPos.x) > 1.35) {
       steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 4.25), kind: "walk" });
     }
     steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 3.85), kind: "walk" });
     curLaneZ = 3.85;
-  } else if (Math.abs(fromPos.x) < 1.05 && fromPos.z > 0.55 && fromPos.z < 2.7) {
-    // If near central lift door area, step straight forward to safe front hub (z = 2.95) then out to lane
+  } else if (Math.abs(fromPos.x) < 1.05 && fromPos.z > 0.55 && fromPos.z < 2.75) {
     steps.push({ pos: new THREE.Vector3(fromPos.x, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
     curLaneZ = 2.95;
-  } else if (Math.abs(fromPos.x) < 1.1) {
+  } else if (Math.abs(fromPos.x) < 1.15) {
     steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromPos.z), kind: "walk" });
   }
 
-  // Destination entry Z inside central corridor
   const destCorridorZ = toDoor
     ? toDoor.z
     : toPos.z > 3.68
       ? 3.85
       : toPos.z;
 
-  // Step 2: Cross-floor travel via Lift Door (z = 2.95), or side-switch around Lift Shaft
+  // Step 2: Cross-floor travel via 5-person Lift Door (z = 2.95), or side-switch around Lift Shaft
   if (fromFloor !== toFloor) {
     steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95), kind: "board_lift" });
 
-    // After exiting lift at z = 2.95 on toFloor, always step sideways onto safe lane entryX before walking along corridor!
+    // After exiting lift at z = 2.95 on toFloor, step sideways onto safe lane entryX before turning
     steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 2.95), kind: "walk" });
     curLaneX = entryX;
     curLaneZ = 2.95;
   } else if (Math.sign(curLaneX) !== Math.sign(entryX)) {
-    // Switching left/right corridor lanes on the same floor:
-    // ONLY cross at z = 0.25 if BOTH ends are behind shaft (z <= 0.45), otherwise ALWAYS go around front hub z = 2.95!
     const crossZ = curLaneZ <= 0.45 && destCorridorZ <= 0.45 ? 0.25 : 2.95;
     steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], crossZ), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], crossZ), kind: "walk" });
     curLaneX = entryX;
   }
 
-  // Step 3: Enter destination zone along safe lane entryX
+  // Step 3: Enter destination zone along safe lane entryX -> doorway -> room aisle -> target spot
   if (toDoor) {
     const insideX = toDoor.side === "left" ? -2.25 : 2.25;
     steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
-    if (toFloor === 3 && toPos.x < -4.85 && toPos.z < -0.65) {
-      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.55), kind: "walk" });
-    }
+    appendRoomAisleEntry(steps, toFloor, toPos, toDoor);
   } else if (toPos.z > 3.68) {
     steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 3.85), kind: "walk" });
     if (Math.abs(toPos.x) > 1.35) {
@@ -1757,6 +1933,22 @@ function buildDoorAwarePath(
   steps.push({ pos: toPos.clone(), kind: "walk" });
   return steps;
 }
+
+const ELEVATOR_CAPACITY = 5;
+const ELEVATOR_CABIN_SLOTS: Array<[number, number]> = [
+  [-0.38, -0.35],
+  [0.38, -0.35],
+  [0.0, 0.0],
+  [-0.38, 0.35],
+  [0.38, 0.35],
+];
+const ELEVATOR_WAIT_SLOTS: Array<[number, number]> = [
+  [-0.55, 2.95],
+  [0.0, 2.95],
+  [0.55, 2.95],
+  [-0.32, 3.38],
+  [0.32, 3.38],
+];
 
 function moveToward(
   current: THREE.Vector3,
@@ -1822,14 +2014,19 @@ function OfficeWorldSimulation({
       | "OPENING_DROPOFF"
       | "EXITING"
       | "CLOSING_DROPOFF";
-    riderId: string | null;
+    passengers: Array<{
+      id: string;
+      slotIdx: number;
+      targetFloor: number;
+      boarded: boolean;
+    }>;
     cabinY: number;
     targetY: number;
     doorFloor: number;
     doorOpen: number; // 0 = closed, 1 = open
   }>({
     status: "IDLE",
-    riderId: null,
+    passengers: [],
     cabinY: 0.75,
     targetY: 0.75,
     doorFloor: 1,
@@ -2186,18 +2383,79 @@ function OfficeWorldSimulation({
     const LIFT_SPEED = 2.1;
     const DOOR_SPEED = 2.6;
 
-    // 1. Update Elevator State Machine + Sliding Doors
-    if (lift.status === "FETCHING" || lift.status === "TRAVELING") {
+    // 1. Update Multi-Passenger (Max 5) Elevator State Machine + Sliding Doors
+    if (lift.status === "IDLE") {
+      // Gather waiting passengers on the first waiting floor (up to 5 at a time!)
+      let pickupFloor: number | null = null;
+      for (const r of Object.values(roamMapRef.current)) {
+        if (r.phase === "WAITING_LIFT") {
+          pickupFloor = r.currentFloor;
+          break;
+        }
+      }
+      if (pickupFloor !== null) {
+        lift.passengers = [];
+        for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+          if (
+            wr.phase === "WAITING_LIFT" &&
+            wr.currentFloor === pickupFloor &&
+            lift.passengers.length < ELEVATOR_CAPACITY
+          ) {
+            lift.passengers.push({
+              id: wid,
+              slotIdx: lift.passengers.length,
+              targetFloor: wr.finalFloor,
+              boarded: false,
+            });
+          }
+        }
+        lift.doorFloor = pickupFloor;
+        lift.targetY = FLOOR_Y[pickupFloor] + 0.75;
+        lift.status =
+          Math.abs(lift.cabinY - lift.targetY) < 0.05
+            ? "OPENING_PICKUP"
+            : "FETCHING";
+      }
+    } else if (lift.status === "FETCHING") {
+      // While fetching, pick up additional waiters arriving on doorFloor up to 5!
+      for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+        if (
+          wr.phase === "WAITING_LIFT" &&
+          wr.currentFloor === lift.doorFloor &&
+          lift.passengers.length < ELEVATOR_CAPACITY &&
+          !lift.passengers.some((p) => p.id === wid)
+        ) {
+          const used = new Set(lift.passengers.map((p) => p.slotIdx));
+          const freeSlot = [0, 1, 2, 3, 4].find((s) => !used.has(s)) ?? 0;
+          lift.passengers.push({
+            id: wid,
+            slotIdx: freeSlot,
+            targetFloor: wr.finalFloor,
+            boarded: false,
+          });
+        }
+      }
       const diff = lift.targetY - lift.cabinY;
       if (Math.abs(diff) > 0.03) {
         lift.cabinY += Math.sign(diff) * Math.min(Math.abs(diff), dt * LIFT_SPEED);
       } else {
         lift.cabinY = lift.targetY;
-        if (lift.status === "FETCHING") {
-          lift.status = "OPENING_PICKUP";
-        } else {
-          lift.status = "OPENING_DROPOFF";
-        }
+        lift.status = "OPENING_PICKUP";
+      }
+    } else if (lift.status === "TRAVELING") {
+      const diff = lift.targetY - lift.cabinY;
+      if (Math.abs(diff) > 0.03) {
+        lift.cabinY += Math.sign(diff) * Math.min(Math.abs(diff), dt * LIFT_SPEED);
+      } else {
+        lift.cabinY = lift.targetY;
+        const arrivedFl =
+          Math.abs(lift.targetY - (FLOOR_Y[3] + 0.75)) < 0.2
+            ? 3
+            : Math.abs(lift.targetY - (FLOOR_Y[2] + 0.75)) < 0.2
+              ? 2
+              : 1;
+        lift.doorFloor = arrivedFl;
+        lift.status = "OPENING_DROPOFF";
       }
     } else if (
       lift.status === "OPENING_PICKUP" ||
@@ -2209,6 +2467,59 @@ function OfficeWorldSimulation({
         lift.status =
           lift.status === "OPENING_PICKUP" ? "BOARDING" : "EXITING";
       }
+    } else if (lift.status === "BOARDING") {
+      // Allow extra waiters arriving on doorFloor while door is open up to capacity 5
+      for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+        if (
+          wr.phase === "WAITING_LIFT" &&
+          wr.currentFloor === lift.doorFloor &&
+          lift.passengers.length < ELEVATOR_CAPACITY &&
+          !lift.passengers.some((p) => p.id === wid)
+        ) {
+          const used = new Set(lift.passengers.map((p) => p.slotIdx));
+          const freeSlot = [0, 1, 2, 3, 4].find((s) => !used.has(s)) ?? 0;
+          lift.passengers.push({
+            id: wid,
+            slotIdx: freeSlot,
+            targetFloor: wr.finalFloor,
+            boarded: false,
+          });
+        }
+      }
+      if (lift.passengers.length === 0) {
+        lift.status = "CLOSING_DROPOFF";
+      } else if (lift.passengers.every((p) => p.boarded)) {
+        const nextStop = lift.passengers[0].targetFloor;
+        lift.targetY = FLOOR_Y[nextStop] + 0.75;
+        lift.status = "CLOSING_PICKUP";
+      }
+    } else if (lift.status === "EXITING") {
+      const stillExitingThisFloor = lift.passengers.some(
+        (p) => p.targetFloor === lift.doorFloor
+      );
+      if (!stillExitingThisFloor) {
+        // Check if waiting riders on this floor want to hop into remaining free slots
+        let addedMore = false;
+        for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+          if (
+            wr.phase === "WAITING_LIFT" &&
+            wr.currentFloor === lift.doorFloor &&
+            lift.passengers.length < ELEVATOR_CAPACITY &&
+            !lift.passengers.some((p) => p.id === wid)
+          ) {
+            const used = new Set(lift.passengers.map((p) => p.slotIdx));
+            const freeSlot = [0, 1, 2, 3, 4].find((s) => !used.has(s)) ?? 0;
+            lift.passengers.push({
+              id: wid,
+              slotIdx: freeSlot,
+              targetFloor: wr.finalFloor,
+              boarded: false,
+            });
+            addedMore = true;
+          }
+        }
+        lift.status = addedMore ? "BOARDING" : "CLOSING_DROPOFF";
+      }
     } else if (
       lift.status === "CLOSING_PICKUP" ||
       lift.status === "CLOSING_DROPOFF"
@@ -2218,9 +2529,12 @@ function OfficeWorldSimulation({
         lift.doorOpen = 0;
         if (lift.status === "CLOSING_PICKUP") {
           lift.status = "TRAVELING";
+        } else if (lift.passengers.length > 0) {
+          const nextStop = lift.passengers[0].targetFloor;
+          lift.targetY = FLOOR_Y[nextStop] + 0.75;
+          lift.status = "TRAVELING";
         } else {
           lift.status = "IDLE";
-          lift.riderId = null;
         }
       }
     }
@@ -2234,9 +2548,9 @@ function OfficeWorldSimulation({
       const doors = liftDoorRefs.current[fl];
       if (!doors) continue;
       const openAmt = fl === lift.doorFloor ? lift.doorOpen : 0;
-      const slide = openAmt * 0.52;
-      if (doors.left) doors.left.position.x = -0.37 - slide;
-      if (doors.right) doors.right.position.x = 0.37 + slide;
+      const slide = openAmt * 0.58;
+      if (doors.left) doors.left.position.x = -0.42 - slide;
+      if (doors.right) doors.right.position.x = 0.42 + slide;
     }
 
     // Determine in real time whether BOTH sides of the pingpong table physically have players standing ready!
@@ -2289,7 +2603,6 @@ function OfficeWorldSimulation({
       if (isIdleRoamer && roam.phase === "AT_SPOT" && t > roam.nextChangeAt) {
         roam.nextChangeAt = t + 10 + Math.random() * 12;
         const wantLiftTrip =
-          lift.riderId === null &&
           Math.random() < 0.35 &&
           (item.agent.activity === "Jalan" ||
             item.agent.activity === "Ngobrol" ||
@@ -2392,12 +2705,15 @@ function OfficeWorldSimulation({
           }
 
           const arrived = moveToward(roam.pos, nextWp.pos, WALK_SPEED * dt);
-          // Physical anti-clipping guard: walking pedestrians can NEVER enter the elevator shaft glass!
+          // Physical anti-clipping guard: walking pedestrians NEVER penetrate lift shaft OR desks/tables!
           if (
             nextWp.kind !== "board_lift" &&
             isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
           ) {
-            roam.pos.x = roam.pos.x >= 0 ? 1.15 : -1.15;
+            roam.pos.x = roam.pos.x >= 0 ? 1.25 : -1.25;
+          }
+          if (nextWp.kind !== "board_lift") {
+            resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
           }
           if (arrived) {
             roam.waypoints.shift();
@@ -2424,10 +2740,7 @@ function OfficeWorldSimulation({
         walkingNow = false;
         // Defensive guard: never board lift unless destination floor differs
         if (roam.finalFloor === roam.currentFloor) {
-          if (lift.riderId === id) {
-            lift.riderId = null;
-            lift.status = "IDLE";
-          }
+          lift.passengers = lift.passengers.filter((p) => p.id !== id);
           roam.waypoints = buildDoorAwarePath(
             roam.pos,
             roam.currentFloor,
@@ -2436,62 +2749,78 @@ function OfficeWorldSimulation({
           );
           roam.phase = "WALKING";
         } else {
-          if (lift.riderId === null) {
-            lift.riderId = id;
-            lift.doorFloor = roam.currentFloor;
-            lift.targetY = FLOOR_Y[roam.currentFloor] + 0.75;
-            lift.status =
-              Math.abs(lift.cabinY - lift.targetY) < 0.05
-                ? "OPENING_PICKUP"
-                : "FETCHING";
-          }
-
-          if (lift.riderId === id && lift.status === "BOARDING") {
-            const cabinCenter = new THREE.Vector3(
-              0,
+          const myPassenger = lift.passengers.find((p) => p.id === id);
+          if (myPassenger && lift.status === "BOARDING" && lift.doorFloor === roam.currentFloor) {
+            const [sx, sz] =
+              ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx] ?? [0, 0];
+            const cabinSlot = new THREE.Vector3(
+              sx,
               FLOOR_Y[roam.currentFloor],
-              1.6
+              1.6 + sz
             );
             walkingNow = true;
             roam.stridePhase += dt * 5.2;
             roam.rotY = Math.PI;
-            const inLift = moveToward(roam.pos, cabinCenter, WALK_SPEED * dt);
+            const inLift = moveToward(roam.pos, cabinSlot, WALK_SPEED * dt);
             if (inLift) {
               walkingNow = false;
               roam.rotY = 0;
+              myPassenger.boarded = true;
               roam.phase = "ON_LIFT";
-              lift.targetY = FLOOR_Y[roam.finalFloor] + 0.75;
-              lift.doorFloor = roam.currentFloor;
-              lift.status = "CLOSING_PICKUP";
             }
+          } else {
+            // Stand orderly in assigned queue slot outside lift door so waiters don't stack
+            let waitRank = 0;
+            for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+              if (wid === id) break;
+              if (wr.phase === "WAITING_LIFT" && wr.currentFloor === roam.currentFloor) {
+                waitRank += 1;
+              }
+            }
+            const [wx, wz] =
+              ELEVATOR_WAIT_SLOTS[waitRank % ELEVATOR_WAIT_SLOTS.length];
+            const waitPos = new THREE.Vector3(wx, FLOOR_Y[roam.currentFloor], wz);
+            if (Math.hypot(roam.pos.x - wx, roam.pos.z - wz) > 0.08) {
+              walkingNow = true;
+              roam.stridePhase += dt * 4.2;
+              moveToward(roam.pos, waitPos, WALK_SPEED * dt);
+            }
+            roam.rotY = Math.PI;
           }
         }
       } else if (roam.phase === "ON_LIFT") {
         walkingNow = false;
-        roam.pos.set(0, lift.cabinY - 0.75, 1.6);
-        const destLiftY = FLOOR_Y[roam.finalFloor] + 0.75;
+        const myPassenger = lift.passengers.find((p) => p.id === id);
+        const [sx, sz] =
+          ELEVATOR_CABIN_SLOTS[myPassenger?.slotIdx ?? 2] ?? [0, 0];
+        roam.pos.set(sx, lift.cabinY - 0.75, 1.6 + sz);
+        roam.rotY = 0;
         if (
-          lift.riderId === id &&
-          Math.abs(lift.cabinY - destLiftY) < 0.04 &&
-          lift.status === "OPENING_DROPOFF"
+          myPassenger &&
+          lift.status === "EXITING" &&
+          myPassenger.targetFloor === lift.doorFloor
         ) {
-          lift.doorFloor = roam.finalFloor;
-        }
-        if (lift.riderId === id && lift.status === "EXITING") {
-          roam.currentFloor = roam.finalFloor;
-          roam.pos.y = FLOOR_Y[roam.finalFloor];
+          roam.currentFloor = lift.doorFloor;
+          roam.pos.y = FLOOR_Y[lift.doorFloor];
           roam.phase = "EXITING_LIFT";
         }
       } else if (roam.phase === "EXITING_LIFT") {
-        const doorOutside = new THREE.Vector3(0, FLOOR_Y[roam.finalFloor], 2.95);
+        const myPassenger = lift.passengers.find((p) => p.id === id);
+        const slotX = myPassenger
+          ? ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx][0] * 0.65
+          : 0;
+        const doorOutside = new THREE.Vector3(
+          slotX,
+          FLOOR_Y[roam.currentFloor],
+          2.95
+        );
         walkingNow = true;
         roam.stridePhase += dt * 5.2;
         roam.rotY = 0;
         const exited = moveToward(roam.pos, doorOutside, WALK_SPEED * dt);
         if (exited) {
           walkingNow = false;
-          lift.doorFloor = roam.finalFloor;
-          lift.status = "CLOSING_DROPOFF";
+          lift.passengers = lift.passengers.filter((p) => p.id !== id);
           roam.phase = "WALKING";
           if (roam.queuedMove) {
             const q = roam.queuedMove;
@@ -2711,26 +3040,26 @@ function OfficeWorldSimulation({
         </mesh>
       </group>
 
-      {/* Central Glass Elevator Shaft + Sliding Doors on Every Floor */}
+      {/* Central Glass Elevator Shaft (5-person capacity) + Sliding Doors on Every Floor */}
       <group position={[0, 0, 1.6]}>
-        {/* Glass side & back walls of shaft (open front z=+0.82 has sliding doors) */}
-        <mesh position={[-0.82, 4.8, 0]}>
-          <boxGeometry args={[0.04, 9.6, 1.64]} />
+        {/* Glass side & back walls of shaft (open front z=+0.92 has sliding doors) */}
+        <mesh position={[-0.92, 4.8, 0]}>
+          <boxGeometry args={[0.04, 9.6, 1.84]} />
           <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
         </mesh>
-        <mesh position={[0.82, 4.8, 0]}>
-          <boxGeometry args={[0.04, 9.6, 1.64]} />
+        <mesh position={[0.92, 4.8, 0]}>
+          <boxGeometry args={[0.04, 9.6, 1.84]} />
           <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
         </mesh>
-        <mesh position={[0, 4.8, -0.82]}>
-          <boxGeometry args={[1.64, 9.6, 0.04]} />
+        <mesh position={[0, 4.8, -0.92]}>
+          <boxGeometry args={[1.84, 9.6, 0.04]} />
           <meshPhysicalMaterial color="#a5f3fc" transparent opacity={0.22} />
         </mesh>
         {[
-          [-0.8, 4.8, -0.8],
-          [0.8, 4.8, -0.8],
-          [-0.8, 4.8, 0.8],
-          [0.8, 4.8, 0.8],
+          [-0.9, 4.8, -0.9],
+          [0.9, 4.8, -0.9],
+          [-0.9, 4.8, 0.9],
+          [0.9, 4.8, 0.9],
         ].map((pos, idx) => (
           <mesh key={idx} position={pos as [number, number, number]}>
             <boxGeometry args={[0.07, 9.6, 0.07]} />
@@ -2740,7 +3069,7 @@ function OfficeWorldSimulation({
 
         {/* Sliding Double Glass Elevator Doors on Floors 1, 2, 3 */}
         {[1, 2, 3].map((fl) => (
-          <group key={fl} position={[0, FLOOR_Y[fl], 0.81]}>
+          <group key={fl} position={[0, FLOOR_Y[fl], 0.91]}>
             <mesh
               ref={(el) => {
                 if (!liftDoorRefs.current[fl]) {
@@ -2748,9 +3077,9 @@ function OfficeWorldSimulation({
                 }
                 liftDoorRefs.current[fl].left = el;
               }}
-              position={[-0.37, 1.15, 0]}
+              position={[-0.42, 1.15, 0]}
             >
-              <boxGeometry args={[0.74, 2.25, 0.04]} />
+              <boxGeometry args={[0.84, 2.25, 0.04]} />
               <meshPhysicalMaterial
                 color="#7dd3fc"
                 transparent
@@ -2765,9 +3094,9 @@ function OfficeWorldSimulation({
                 }
                 liftDoorRefs.current[fl].right = el;
               }}
-              position={[0.37, 1.15, 0]}
+              position={[0.42, 1.15, 0]}
             >
-              <boxGeometry args={[0.74, 2.25, 0.04]} />
+              <boxGeometry args={[0.84, 2.25, 0.04]} />
               <meshPhysicalMaterial
                 color="#7dd3fc"
                 transparent
@@ -2778,17 +3107,17 @@ function OfficeWorldSimulation({
           </group>
         ))}
 
-        {/* Elevator Cabin */}
+        {/* Spacious 5-Person Elevator Cabin */}
         <group ref={cabinRef} position={[0, 0.75, 0]}>
-          <RoundedBox args={[1.28, 1.32, 1.28]} radius={0.05}>
+          <RoundedBox args={[1.52, 1.34, 1.52]} radius={0.05}>
             <meshStandardMaterial
               color="#475569"
               emissive="#312e81"
               emissiveIntensity={0.4}
             />
           </RoundedBox>
-          <mesh position={[0, 0.5, 0]}>
-            <boxGeometry args={[1.05, 0.08, 1.05]} />
+          <mesh position={[0, 0.52, 0]}>
+            <boxGeometry args={[1.28, 0.08, 1.28]} />
             <meshStandardMaterial
               color="#e0f2fe"
               emissive="#38bdf8"
