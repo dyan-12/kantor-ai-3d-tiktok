@@ -47,6 +47,7 @@ interface ApprovalReportPanelProps {
   project: VideoProjectRecord;
   busyStage: string | null;
   readOnly?: boolean;
+  pexelsKey?: string;
   socialSummary?: SocialConnectionSummary | null;
   onSelectIdea: (projectId: string, ideaId: string) => Promise<void>;
   onRegenerateIdeas: (projectId: string) => Promise<void>;
@@ -125,6 +126,7 @@ export function ApprovalReportPanel({
   project,
   busyStage,
   readOnly = false,
+  pexelsKey = "",
   socialSummary = null,
   onSelectIdea,
   onRegenerateIdeas,
@@ -443,7 +445,7 @@ export function ApprovalReportPanel({
     }
 
     setRenderingHdPct(0);
-    setRenderingHdLabel("Menyiapkan klip galeri, Voice-Over AI & musik...");
+    setRenderingHdLabel("Menyiapkan klip galeri/stok, Voice-Over & audio...");
     try {
       const rendered = await renderStoryboardHdVideo(
         project,
@@ -451,7 +453,8 @@ export function ApprovalReportPanel({
           setRenderingHdPct(pct);
           if (label) setRenderingHdLabel(label);
         },
-        galleryClips
+        galleryClips,
+        { pexelsApiKey: pexelsKey || undefined }
       );
       setGeneratedHdVideo({
         url: rendered.url,
@@ -1148,7 +1151,7 @@ export function ApprovalReportPanel({
                   <Film className="h-3.5 w-3.5 text-sky-400" />
                   <span>
                     {generatedHdVideo
-                      ? `Hasil Edit Gabung (${galleryClips.length || 1} Klip + Suara)`
+                      ? `Hasil Edit MP4 Gaya CapCut (${galleryClips.length || "Stok/AI"} Klip + Auto-Ducking)`
                       : project.editedVideoUrl &&
                           project.editedVideoUrl !== project.rawVideoUrl
                         ? "Video Hasil Render Editor"

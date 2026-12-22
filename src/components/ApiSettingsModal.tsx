@@ -23,9 +23,10 @@ interface ApiSettingsModalProps {
   open: boolean;
   apiKey: string;
   model: string;
+  pexelsKey: string;
   socialSummary: SocialConnectionSummary | null;
   onClose: () => void;
-  onSave: (nextKey: string, nextModel: string) => void;
+  onSave: (nextKey: string, nextModel: string, nextPexelsKey: string) => void;
   onSocialUpdated: (summary: SocialConnectionSummary) => void;
 }
 
@@ -33,6 +34,7 @@ export function ApiSettingsModal({
   open,
   apiKey,
   model,
+  pexelsKey,
   socialSummary,
   onClose,
   onSave,
@@ -40,9 +42,10 @@ export function ApiSettingsModal({
 }: ApiSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<"gemini" | "social">("gemini");
 
-  // Gemini state
+  // Gemini & Pexels state
   const [draftKey, setDraftKey] = useState(apiKey);
   const [draftModel, setDraftModel] = useState(model);
+  const [draftPexelsKey, setDraftPexelsKey] = useState(pexelsKey);
   const [showKey, setShowKey] = useState(false);
   const [testingGemini, setTestingGemini] = useState(false);
   const [geminiResult, setGeminiResult] = useState<{
@@ -109,7 +112,11 @@ export function ApiSettingsModal({
 
   function handleSaveGemini(e: React.FormEvent) {
     e.preventDefault();
-    onSave(draftKey.trim(), draftModel.trim() || DEFAULT_GEMINI_MODEL);
+    onSave(
+      draftKey.trim(),
+      draftModel.trim() || DEFAULT_GEMINI_MODEL,
+      draftPexelsKey.trim()
+    );
     onClose();
   }
 
@@ -324,6 +331,36 @@ export function ApiSettingsModal({
                   placeholder={DEFAULT_GEMINI_MODEL}
                   aria-label="ID Model Gemini"
                   className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2 font-mono text-xs text-slate-300 focus:border-sky-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label
+                    htmlFor="pexels-api-key-input"
+                    className="block text-xs font-medium text-slate-300"
+                  >
+                    PEXELS_API_KEY (Gratis &mdash; Stok Video HD Otomatis)
+                  </label>
+                  <a
+                    href="https://www.pexels.com/api/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300"
+                  >
+                    <span>Ambil Key Gratis</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+                <input
+                  id="pexels-api-key-input"
+                  name="pexelsApiKey"
+                  autoComplete="off"
+                  type="password"
+                  value={draftPexelsKey}
+                  onChange={(e) => setDraftPexelsKey(e.target.value)}
+                  placeholder="Opsional — otomatis mencari video latar HD saat tanpa klip galeri"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
                 />
               </div>
 

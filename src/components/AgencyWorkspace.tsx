@@ -69,6 +69,7 @@ const OfficeScene = dynamic(() => import("./office-3d/OfficeScene"), {
 
 const GEMINI_KEY_STORAGE = "kantor_ai_gemini_key";
 const GEMINI_MODEL_STORAGE = "kantor_ai_gemini_model";
+const PEXELS_KEY_STORAGE = "kantor_ai_pexels_key";
 const DEFAULT_MODEL = DEFAULT_GEMINI_MODEL;
 
 const ACTIVITY_PILLS: Array<{
@@ -150,9 +151,10 @@ export function AgencyWorkspace() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<"3d" | "reports" | "team">("3d");
 
-  // Gemini Settings (client localStorage)
+  // Gemini & Pexels Settings (client localStorage)
   const [geminiKey, setGeminiKey] = useState("");
   const [geminiModel, setGeminiModel] = useState(DEFAULT_MODEL);
+  const [pexelsKey, setPexelsKey] = useState("");
 
   // Pipeline state
   const [busyStage, setBusyStage] = useState<string | null>(null);
@@ -249,8 +251,10 @@ export function AgencyWorkspace() {
       const savedKey = window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? "";
       const savedModel =
         window.localStorage.getItem(GEMINI_MODEL_STORAGE) ?? DEFAULT_MODEL;
+      const savedPexels = window.localStorage.getItem(PEXELS_KEY_STORAGE) ?? "";
       setGeminiKey(savedKey);
       setGeminiModel(savedModel);
+      setPexelsKey(savedPexels);
     });
     return () => {
       active = false;
@@ -381,14 +385,20 @@ export function AgencyWorkspace() {
     return counts;
   }, [snapshot]);
 
-  function handleSaveApiSettings(nextKey: string, nextModel: string) {
+  function handleSaveApiSettings(
+    nextKey: string,
+    nextModel: string,
+    nextPexelsKey: string
+  ) {
     setGeminiKey(nextKey);
     setGeminiModel(nextModel);
+    setPexelsKey(nextPexelsKey);
     window.localStorage.setItem(GEMINI_KEY_STORAGE, nextKey);
     window.localStorage.setItem(GEMINI_MODEL_STORAGE, nextModel);
+    window.localStorage.setItem(PEXELS_KEY_STORAGE, nextPexelsKey);
     setToast({
       type: "success",
-      text: `Pengaturan Gemini disimpan (Model: ${nextModel}).`,
+      text: `Pengaturan API disimpan (Model: ${nextModel}${nextPexelsKey ? " + Pexels Video Aktif" : ""}).`,
     });
   }
 
@@ -1527,6 +1537,7 @@ export function AgencyWorkspace() {
                 project={activeProject}
                 busyStage={busyStage}
                 readOnly={isGuest}
+                pexelsKey={pexelsKey}
                 socialSummary={socialSummary}
                 onSelectIdea={handleSelectIdea}
                 onRegenerateIdeas={handleRegenerateIdeas}
@@ -1597,6 +1608,7 @@ export function AgencyWorkspace() {
           open={apiModalOpen}
           apiKey={geminiKey}
           model={geminiModel}
+          pexelsKey={pexelsKey}
           socialSummary={socialSummary}
           onClose={() => setApiModalOpen(false)}
           onSave={handleSaveApiSettings}
