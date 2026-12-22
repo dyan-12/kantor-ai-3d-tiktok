@@ -83,25 +83,25 @@ const ROOM_CAMERA_TARGETS: Record<
   "Lobby Resepsionis": { pos: [-1.5, 3.0, 10.2], lookAt: [-4.5, 0.8, 5.4] },
 };
 
-// Physical doorways along corridor partitions (x = -1.6 and x = +1.6)
+// Physical doorways along widened corridor partitions (x = -2.4 and x = +2.4)
 const ROOM_DOORS: RoomDoorDef[] = [
   // Lantai 3
-  { id: "door-l3-ceo", floor: 3, x: -1.6, z: -2.2, side: "left", roomKey: "l3-ceo" },
-  { id: "door-l3-strategi", floor: 3, x: -1.6, z: 1.5, side: "left", roomKey: "l3-left-front" },
-  { id: "door-l3-karaoke", floor: 3, x: 1.6, z: -4.2, side: "right", roomKey: "l3-karaoke" },
-  { id: "door-l3-suara", floor: 3, x: 1.6, z: 0.9, side: "right", roomKey: "l3-suara" },
+  { id: "door-l3-ceo", floor: 3, x: -2.4, z: -2.2, side: "left", roomKey: "l3-ceo" },
+  { id: "door-l3-strategi", floor: 3, x: -2.4, z: 1.5, side: "left", roomKey: "l3-left-front" },
+  { id: "door-l3-karaoke", floor: 3, x: 2.4, z: -4.2, side: "right", roomKey: "l3-karaoke" },
+  { id: "door-l3-suara", floor: 3, x: 2.4, z: 0.9, side: "right", roomKey: "l3-suara" },
   // Lantai 2
-  { id: "door-l2-editing", floor: 2, x: -1.6, z: -1.0, side: "left", roomKey: "l2-left" },
-  { id: "door-l2-motion", floor: 2, x: 1.6, z: -1.0, side: "right", roomKey: "l2-right" },
+  { id: "door-l2-editing", floor: 2, x: -2.4, z: -1.0, side: "left", roomKey: "l2-left" },
+  { id: "door-l2-motion", floor: 2, x: 2.4, z: -1.0, side: "right", roomKey: "l2-right" },
   // Lantai 1
-  { id: "door-l1-riset", floor: 1, x: -1.6, z: -1.2, side: "left", roomKey: "l1-left" },
-  { id: "door-l1-seoqc", floor: 1, x: 1.6, z: -0.5, side: "right", roomKey: "l1-right" },
+  { id: "door-l1-riset", floor: 1, x: -2.4, z: -1.2, side: "left", roomKey: "l1-left" },
+  { id: "door-l1-seoqc", floor: 1, x: 2.4, z: -0.5, side: "right", roomKey: "l1-right" },
 ];
 
 const WORK_SPOTS: Record<string, WorkSpot> = {
   // LANTAI 3 (y = 6.4)
-  "ceo-orchestrator": { position: [-3.2, 6.4, -2.6], rotationY: 0, pose: "desk" },
-  "creative-director": { position: [-3.2, 6.4, 1.8], rotationY: Math.PI, pose: "desk" },
+  "ceo-orchestrator": { position: [-3.72, 6.4, -2.6], rotationY: 0, pose: "desk" },
+  "creative-director": { position: [-3.75, 6.4, 1.8], rotationY: Math.PI, pose: "desk" },
   "strategy-advisor": { position: [-6.4, 6.4, 1.6], rotationY: Math.PI / 2, pose: "desk" },
   "audio-engineer-1": { position: [6.4, 6.4, -1.1], rotationY: -Math.PI / 2, pose: "desk" },
   "audio-engineer-2": { position: [6.4, 6.4, 0.7], rotationY: -Math.PI / 2, pose: "desk" },
@@ -118,17 +118,17 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "motion-designer-4": { position: [6.4, 3.2, 2.2], rotationY: -Math.PI / 2, pose: "desk" },
 
   // LANTAI 1 (y = 0.0)
-  "video-analyst": { position: [-6.2, 0, -2.8], rotationY: 0, pose: "desk" },
-  "research-analyst-2": { position: [-3.4, 0, -2.8], rotationY: 0, pose: "desk" },
-  "research-analyst-3": { position: [-6.2, 0, -0.4], rotationY: Math.PI, pose: "desk" },
-  "research-analyst-4": { position: [-3.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
-  "script-copywriter": { position: [3.2, 0, -2.8], rotationY: 0, pose: "desk" },
-  "script-copywriter-2": { position: [6.0, 0, -2.8], rotationY: 0, pose: "desk" },
-  "seo-specialist-1": { position: [3.2, 0, -0.4], rotationY: Math.PI, pose: "desk" },
-  "seo-specialist-2": { position: [6.0, 0, -0.4], rotationY: Math.PI, pose: "desk" },
-  "qc-approval-officer": { position: [3.2, 0, 2.0], rotationY: 0, pose: "desk" },
-  "qc-assistant": { position: [6.0, 0, 2.0], rotationY: Math.PI, pose: "desk" },
-  "tiktok-publisher": { position: [6.3, 0, 3.1], rotationY: -Math.PI / 2, pose: "desk" },
+  "video-analyst": { position: [-6.4, 0, -2.8], rotationY: 0, pose: "desk" },
+  "research-analyst-2": { position: [-3.9, 0, -2.8], rotationY: 0, pose: "desk" },
+  "research-analyst-3": { position: [-6.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "research-analyst-4": { position: [-3.9, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "script-copywriter": { position: [3.9, 0, -2.8], rotationY: 0, pose: "desk" },
+  "script-copywriter-2": { position: [6.4, 0, -2.8], rotationY: 0, pose: "desk" },
+  "seo-specialist-1": { position: [3.9, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "seo-specialist-2": { position: [6.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "qc-approval-officer": { position: [3.9, 0, 2.0], rotationY: 0, pose: "desk" },
+  "qc-assistant": { position: [6.4, 0, 2.0], rotationY: Math.PI, pose: "desk" },
+  "tiktok-publisher": { position: [6.6, 0, 3.1], rotationY: -Math.PI / 2, pose: "desk" },
 
   // Operasional, Game, Pantry & Lounge — ALL lounge spots align 1:1 with actual 3D seats!
   "game-break-1": { position: [-7.45, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
@@ -205,19 +205,19 @@ const BREAK_SPOTS: Record<AgentActivity, BreakSpotDef[]> = {
     { position: [-6.4, 3.2, 5.1], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "none" }, // L2 Sofa 2
   ],
   Ngobrol: [
-    { position: [-1.18, 0, 4.1], floor: 1, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
-    { position: [1.18, 0, 4.1], floor: 1, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
-    { position: [-1.18, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
-    { position: [1.18, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing", prop: "coffee" },
-    { position: [-1.18, 6.4, 4.2], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
-    { position: [1.18, 6.4, 4.2], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
+    { position: [-1.66, 0, 4.1], floor: 1, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.66, 0, 4.1], floor: 1, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
+    { position: [-1.66, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.66, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing", prop: "coffee" },
+    { position: [-1.66, 6.4, 4.2], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.66, 6.4, 4.2], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
   ],
   Jalan: [
-    { position: [-1.18, 0, -2.2], floor: 1, rotationY: 0, pose: "standing", prop: "none" },
-    { position: [1.18, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing", prop: "none" },
-    { position: [-1.18, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing", prop: "tablet" },
-    { position: [1.18, 0, -2.0], floor: 1, rotationY: Math.PI, pose: "standing", prop: "none" },
-    { position: [-1.18, 3.2, -3.2], floor: 2, rotationY: 0, pose: "standing", prop: "none" },
+    { position: [-1.66, 0, -2.2], floor: 1, rotationY: 0, pose: "standing", prop: "none" },
+    { position: [1.66, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-1.66, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing", prop: "tablet" },
+    { position: [1.66, 0, -2.0], floor: 1, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-1.66, 3.2, -3.2], floor: 2, rotationY: 0, pose: "standing", prop: "none" },
   ],
   Karaoke: [
     { position: [4.35, 6.4, -4.95], floor: 3, rotationY: Math.PI, pose: "standing", prop: "mic" }, // Main singer on stage holding mic
@@ -1689,6 +1689,7 @@ interface RoamState {
   nextChangeAt: number;
   hasPendingMove: boolean;
   stuckTicks?: number;
+  waitSlotIdx?: number;
   queuedMove?: QueuedDestination;
 }
 
@@ -1793,9 +1794,9 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
     { floor: 1, minX: 3.2, maxX: 6.1, minZ: 4.62, maxZ: 5.6 }
   );
 
-  // Water dispensers on floors 1, 2, 3 ([-2.1, y, 4.6])
+  // Water dispensers on floors 1, 2, 3 ([-2.9, y, 4.6])
   for (const fl of [1, 2, 3]) {
-    boxes.push({ floor: fl, minX: -2.45, maxX: -1.75, minZ: 4.25, maxZ: 4.95 });
+    boxes.push({ floor: fl, minX: -3.25, maxX: -2.55, minZ: 4.25, maxZ: 4.95 });
   }
 
   return boxes;
@@ -1828,11 +1829,11 @@ function resolveFloorObstacles(
   }
 }
 
-// High-precision 0.25m 2D A* navmap per floor: leaves corridor lanes x=±1.25 and every doorway 100% open!
+// High-precision 0.25m 2D A* navmap per floor: wide central corridor (x in [-2.4..2.4]) with 1.48m aisles beside the lift!
 const GRID_STEP = 0.25;
-const GRID_MIN_X = -8.0;
+const GRID_MIN_X = -8.75;
 const GRID_MIN_Z = -6.25;
-const GRID_W = 65; // [-8.0 .. +8.0]
+const GRID_W = 71; // [-8.75 .. +8.75]
 const GRID_H = 51; // [-6.25 .. +6.25]
 
 const FLOOR_NAVMAPS: Record<
@@ -1851,13 +1852,13 @@ const FLOOR_NAVMAPS: Record<
         const x = GRID_MIN_X + gx * GRID_STEP;
         const idx = gz * GRID_W + gx;
 
-        // 1. Central elevator shaft box (x in [-0.96..0.96], z in [0.65..2.6]): leaves x=±1.25 lanes clear!
+        // 1. Central elevator shaft box (x in [-0.96..0.96], z in [0.65..2.6]): leaves spacious side aisles!
         if (Math.abs(x) <= 0.96 && z >= 0.65 && z <= 2.6) {
           walls[idx] = 1;
           continue;
         }
-        // 2. Corridor glass partitions at x = ±1.6 (z <= 3.7), open ONLY at exact room doorways
-        if ((Math.abs(x + 1.6) <= 0.18 || Math.abs(x - 1.6) <= 0.18) && z <= 3.72) {
+        // 2. Corridor glass partitions at x = ±2.4 (z <= 3.7), open ONLY at exact room doorways
+        if ((Math.abs(x + 2.4) <= 0.18 || Math.abs(x - 2.4) <= 0.18) && z <= 3.72) {
           const side = x < 0 ? "left" : "right";
           const inDoorway = doors.some(
             (d) => d.side === side && Math.abs(z - d.z) <= 0.52
@@ -1867,22 +1868,22 @@ const FLOOR_NAVMAPS: Record<
             continue;
           }
         }
-        // 3. Front balcony glass dividers at z = 3.7 (open corridor mouth |x| <= 1.4)
-        if (Math.abs(z - 3.7) <= 0.18 && Math.abs(x) > 1.42) {
+        // 3. Front balcony glass dividers at z = 3.7 (open corridor mouth |x| <= 2.22)
+        if (Math.abs(z - 3.7) <= 0.18 && Math.abs(x) > 2.22) {
           walls[idx] = 1;
           continue;
         }
         // 4. L3 CEO Privacy box & Karaoke glass divider
         if (fl === 3) {
-          if (x >= -4.88 && x <= -4.62 && z <= -0.5) {
+          if (x >= -5.18 && x <= -4.92 && z <= -0.5) {
             walls[idx] = 1;
             continue;
           }
-          if (Math.abs(z + 0.65) <= 0.18 && x >= -4.88 && x <= -1.42) {
+          if (Math.abs(z + 0.65) <= 0.18 && x >= -5.18 && x <= -2.22) {
             walls[idx] = 1;
             continue;
           }
-          if (Math.abs(z + 2.1) <= 0.18 && x >= 1.42) {
+          if (Math.abs(z + 2.1) <= 0.18 && x >= 2.22) {
             walls[idx] = 1;
             continue;
           }
@@ -2118,18 +2119,18 @@ function buildDoorAwarePath(
     fromPos.x,
     fromPos.z,
     0,
-    2.95
+    3.05
   )) {
     steps.push({ pos: pt, kind: "walk" });
   }
   if (steps.length > 0) {
     steps[steps.length - 1] = {
-      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95),
+      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 3.05),
       kind: "board_lift",
     };
   } else {
     steps.push({
-      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95),
+      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 3.05),
       kind: "board_lift",
     });
   }
@@ -2150,11 +2151,14 @@ const ELEVATOR_CABIN_SLOTS: Array<[number, number]> = [
   [0.38, 0.35],
 ];
 const ELEVATOR_WAIT_SLOTS: Array<[number, number]> = [
-  [-0.55, 2.95],
-  [0.0, 2.95],
-  [0.55, 2.95],
-  [-0.32, 3.38],
-  [0.32, 3.38],
+  [-0.58, 2.94],
+  [0.0, 2.94],
+  [0.58, 2.94],
+  [-0.36, 3.36],
+  [0.36, 3.36],
+  [-0.72, 3.76],
+  [0.0, 3.76],
+  [0.72, 3.76],
 ];
 
 function moveToward(
@@ -2839,7 +2843,7 @@ function OfficeWorldSimulation({
             nextWp.kind !== "board_lift" &&
             isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
           ) {
-            roam.pos.x = roam.pos.x >= 0 ? 1.25 : -1.25;
+            roam.pos.x = roam.pos.x >= 0 ? 1.45 : -1.45;
           }
           if (nextWp.kind !== "board_lift") {
             resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
@@ -2861,6 +2865,12 @@ function OfficeWorldSimulation({
               roam.stuckTicks = 0;
               if (roam.waypoints.length > 1) {
                 roam.waypoints.shift();
+              } else if (nextWp.kind === "board_lift") {
+                roam.waypoints.shift();
+                if (roam.finalFloor !== roam.currentFloor) {
+                  roam.waitSlotIdx = undefined;
+                  roam.phase = "WAITING_LIFT";
+                }
               } else {
                 roam.pos.copy(roam.finalPos);
                 roam.phase =
@@ -2887,7 +2897,25 @@ function OfficeWorldSimulation({
             roam.stuckTicks = 0;
             if (nextWp.kind === "board_lift") {
               if (roam.finalFloor !== roam.currentFloor) {
-                roam.rotY = Math.PI;
+                const usedWaitSlots = new Set<number>();
+                for (const [wid, wr] of Object.entries(roamMapRef.current)) {
+                  if (
+                    wid !== id &&
+                    wr.phase === "WAITING_LIFT" &&
+                    wr.currentFloor === roam.currentFloor &&
+                    wr.waitSlotIdx !== undefined
+                  ) {
+                    usedWaitSlots.add(wr.waitSlotIdx);
+                  }
+                }
+                let chosenWait = 0;
+                for (let s = 0; s < ELEVATOR_WAIT_SLOTS.length; s++) {
+                  if (!usedWaitSlots.has(s)) {
+                    chosenWait = s;
+                    break;
+                  }
+                }
+                roam.waitSlotIdx = chosenWait;
                 roam.phase = "WAITING_LIFT";
               } else {
                 roam.waypoints = buildDoorAwarePath(
@@ -2906,6 +2934,7 @@ function OfficeWorldSimulation({
       } else if (roam.phase === "WAITING_LIFT") {
         walkingNow = false;
         if (roam.finalFloor === roam.currentFloor) {
+          roam.waitSlotIdx = undefined;
           lift.passengers = lift.passengers.filter((p) => p.id !== id);
           roam.waypoints = buildDoorAwarePath(
             roam.pos,
@@ -2916,44 +2945,70 @@ function OfficeWorldSimulation({
           roam.phase = "WALKING";
         } else {
           const myPassenger = lift.passengers.find((p) => p.id === id);
-          if (myPassenger && lift.status === "BOARDING" && lift.doorFloor === roam.currentFloor) {
+          if (
+            myPassenger &&
+            lift.status === "BOARDING" &&
+            lift.doorFloor === roam.currentFloor &&
+            lift.doorOpen >= 0.95
+          ) {
             const [sx, sz] =
               ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx] ?? [0, 0];
             SCRATCH_TARGET.set(sx, FLOOR_Y[roam.currentFloor], 1.6 + sz);
             roam.rotY = Math.PI;
             const inLift = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
             const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
-            walkingNow = stepMoved > 0.0007;
+            walkingNow = stepMoved > 0.0005;
             if (walkingNow) roam.stridePhase += dt * 5.2;
             if (inLift) {
               walkingNow = false;
               roam.rotY = 0;
+              roam.waitSlotIdx = undefined;
               myPassenger.boarded = true;
               roam.phase = "ON_LIFT";
             }
           } else {
-            // Stand calmly in line without shifting/walking in place once inside the wait zone
-            const alreadyAtWaitZone =
-              roam.pos.z > 2.75 &&
-              roam.pos.z < 3.6 &&
-              Math.abs(roam.pos.x) < 0.85;
-            if (!alreadyAtWaitZone) {
-              let waitRank = 0;
+            // Walk once to assigned wait slot in front of elevator door, then stand completely still facing door until open
+            if (roam.waitSlotIdx === undefined) {
+              const usedWaitSlots = new Set<number>();
               for (const [wid, wr] of Object.entries(roamMapRef.current)) {
-                if (wid === id) break;
-                if (wr.phase === "WAITING_LIFT" && wr.currentFloor === roam.currentFloor) {
-                  waitRank += 1;
+                if (
+                  wid !== id &&
+                  wr.phase === "WAITING_LIFT" &&
+                  wr.currentFloor === roam.currentFloor &&
+                  wr.waitSlotIdx !== undefined
+                ) {
+                  usedWaitSlots.add(wr.waitSlotIdx);
                 }
               }
-              const [wx, wz] =
-                ELEVATOR_WAIT_SLOTS[waitRank % ELEVATOR_WAIT_SLOTS.length];
-              SCRATCH_TARGET.set(wx, FLOOR_Y[roam.currentFloor], wz);
-              moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
-              const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
-              walkingNow = stepMoved > 0.0007;
-              if (walkingNow) roam.stridePhase += dt * 4.2;
+              let chosenWait = 0;
+              for (let s = 0; s < ELEVATOR_WAIT_SLOTS.length; s++) {
+                if (!usedWaitSlots.has(s)) {
+                  chosenWait = s;
+                  break;
+                }
+              }
+              roam.waitSlotIdx = chosenWait;
             }
-            roam.rotY = Math.PI;
+            const [wx, wz] =
+              ELEVATOR_WAIT_SLOTS[roam.waitSlotIdx % ELEVATOR_WAIT_SLOTS.length];
+            const distToWait = Math.hypot(wx - roam.pos.x, wz - roam.pos.z);
+            if (distToWait > 0.03) {
+              SCRATCH_TARGET.set(wx, FLOOR_Y[roam.currentFloor], wz);
+              roam.rotY = Math.atan2(wx - roam.pos.x, wz - roam.pos.z);
+              const atWaitSlot = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+              const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
+              walkingNow = !atWaitSlot && stepMoved > 0.0005;
+              if (walkingNow) roam.stridePhase += dt * 4.8;
+              if (atWaitSlot) {
+                walkingNow = false;
+                roam.rotY = Math.PI;
+              }
+            } else {
+              roam.pos.x = wx;
+              roam.pos.z = wz;
+              roam.rotY = Math.PI;
+              walkingNow = false;
+            }
           }
         }
       } else if (roam.phase === "ON_LIFT") {
@@ -3469,11 +3524,11 @@ const FloorDeck = memo(function FloorDeck({
   return (
     <group position={[0, y, 0]}>
       <mesh position={[0, -0.1, 0]} receiveShadow>
-        <boxGeometry args={[16.8, 0.2, 13.6]} />
+        <boxGeometry args={[18.4, 0.2, 13.6]} />
         <meshStandardMaterial color="#161f3b" roughness={0.65} metalness={0.15} />
       </mesh>
       <mesh position={[0, -0.18, 6.81]}>
-        <boxGeometry args={[16.8, 0.04, 0.04]} />
+        <boxGeometry args={[18.4, 0.04, 0.04]} />
         <meshStandardMaterial
           color={accent}
           emissive={accent}
@@ -3481,49 +3536,49 @@ const FloorDeck = memo(function FloorDeck({
         />
       </mesh>
       <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[3.1, 13.2]} />
+        <planeGeometry args={[4.7, 13.2]} />
         <meshStandardMaterial color="#1e294f" roughness={0.7} />
       </mesh>
       <mesh position={[0, 1.45, -6.7]}>
-        <boxGeometry args={[16.8, 2.9, 0.18]} />
+        <boxGeometry args={[18.4, 2.9, 0.18]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
       </mesh>
-      <mesh position={[-8.35, 1.45, 0]}>
+      <mesh position={[-9.15, 1.45, 0]}>
         <boxGeometry args={[0.1, 2.9, 13.4]} />
         <meshStandardMaterial color="#bae6fd" transparent opacity={0.15} roughness={0.2} />
       </mesh>
-      <mesh position={[8.35, 1.45, 0]}>
+      <mesh position={[9.15, 1.45, 0]}>
         <boxGeometry args={[0.1, 2.9, 13.4]} />
         <meshStandardMaterial color="#bae6fd" transparent opacity={0.15} roughness={0.2} />
       </mesh>
 
-      {/* Corridor Glass Partitions WITH REAL DOORWAYS */}
-      <PartitionWithDoorways x={-1.6} y={0} doorZs={leftDoorZs} />
-      <PartitionWithDoorways x={1.6} y={0} doorZs={rightDoorZs} />
+      {/* Widened Corridor Glass Partitions WITH REAL DOORWAYS */}
+      <PartitionWithDoorways x={-2.4} y={0} doorZs={leftDoorZs} />
+      <PartitionWithDoorways x={2.4} y={0} doorZs={rightDoorZs} />
 
-      <mesh position={[-4.95, 1.0, 3.7]}>
-        <boxGeometry args={[6.6, 2.0, 0.06]} />
+      <mesh position={[-5.775, 1.0, 3.7]}>
+        <boxGeometry args={[6.75, 2.0, 0.06]} />
         <meshStandardMaterial color="#bae6fd" transparent opacity={0.2} roughness={0.2} />
       </mesh>
-      <mesh position={[4.95, 1.0, 3.7]}>
-        <boxGeometry args={[6.6, 2.0, 0.06]} />
+      <mesh position={[5.775, 1.0, 3.7]}>
+        <boxGeometry args={[6.75, 2.0, 0.06]} />
         <meshStandardMaterial color="#bae6fd" transparent opacity={0.2} roughness={0.2} />
       </mesh>
 
       <TextPillBillboard
         text={label}
-        position={[-9.7, 1.2, 4.4]}
+        position={[-10.4, 1.2, 4.4]}
         scale={[1.7, 0.42]}
         borderColor={accent}
         bgColor="rgba(15, 23, 42, 0.95)"
         onClick={onSelectFloor}
       />
 
-      <PottedPlant position={[-7.8, 0, 6.2]} />
-      <PottedPlant position={[-1.9, 0, 6.2]} />
-      <PottedPlant position={[1.9, 0, 6.2]} />
-      <PottedPlant position={[7.8, 0, 6.2]} />
-      <WaterDispenser position={[-2.1, 0, 4.6]} />
+      <PottedPlant position={[-8.6, 0, 6.2]} />
+      <PottedPlant position={[-2.7, 0, 6.2]} />
+      <PottedPlant position={[2.7, 0, 6.2]} />
+      <PottedPlant position={[8.6, 0, 6.2]} />
+      <WaterDispenser position={[-2.9, 0, 4.6]} />
     </group>
   );
 });
@@ -3557,14 +3612,14 @@ function OfficeBuilding3D({
       />
       {/* Ruang Game (clickable) */}
       <mesh
-        position={[-6.55, 6.41, -2.5]}
+        position={[-7.05, 6.41, -2.5]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Ruang Game");
         }}
       >
-        <planeGeometry args={[3.3, 7.0]} />
+        <planeGeometry args={[4.0, 7.0]} />
         <meshStandardMaterial color="#141129" roughness={0.6} />
       </mesh>
       {[-7.5, -6.7].map((ax, i) => (
@@ -3581,27 +3636,27 @@ function OfficeBuilding3D({
       <PlushSofa position={[-6.65, 6.4, 0.35]} rotationY={Math.PI} color="#581c87" width={2.65} />
       <TextPillBillboard
         text="Ruang Game"
-        position={[-6.6, 8.95, -2.8]}
+        position={[-7.0, 8.95, -2.8]}
         scale={[1.65, 0.38]}
         borderColor="#a855f7"
         onClick={() => onSelectRoom("Ruang Game")}
       />
 
       {/* Wall TVs on Lantai 3 (STRICTLY mounted on white back wall z=-6.56!) */}
-      <WallTvDisplay position={[-6.5, 8.1, -6.56]} kind="game-scores" tick={tvTick} />
-      <WallTvDisplay position={[-3.25, 8.1, -6.56]} kind="ceo-kpi" tick={tvTick} />
+      <WallTvDisplay position={[-6.9, 8.1, -6.56]} kind="game-scores" tick={tvTick} />
+      <WallTvDisplay position={[-3.72, 8.1, -6.56]} kind="ceo-kpi" tick={tvTick} />
       <WallTvDisplay position={[4.95, 8.05, -6.56]} kind="karaoke-lyrics" tick={tvTick} />
 
       {/* RUANG KARAOKE (Back-Right Lantai 3, z in [-6.6, -2.1], TV on white wall + Speakers + Sofa + Mic Stand!) */}
       <mesh
-        position={[4.95, 6.41, -4.35]}
+        position={[5.775, 6.41, -4.35]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Ruang Karaoke");
         }}
       >
-        <planeGeometry args={[6.5, 4.4]} />
+        <planeGeometry args={[6.75, 4.4]} />
         <meshStandardMaterial color="#1a1033" roughness={0.6} />
       </mesh>
       <mesh
@@ -3616,8 +3671,8 @@ function OfficeBuilding3D({
         <meshStandardMaterial color="#7c3aed" emissive="#5b21b6" emissiveIntensity={0.25} />
       </mesh>
       {/* Glass Divider between Ruang Karaoke and Studio Suara */}
-      <mesh position={[4.95, 7.75, -2.1]}>
-        <boxGeometry args={[6.6, 2.7, 0.06]} />
+      <mesh position={[5.775, 7.75, -2.1]}>
+        <boxGeometry args={[6.75, 2.7, 0.06]} />
         <meshStandardMaterial color="#bae6fd" transparent opacity={0.22} roughness={0.2} />
       </mesh>
       {/* Two Tall Party Speakers flanking the Karaoke TV */}
@@ -3665,35 +3720,35 @@ function OfficeBuilding3D({
 
       {/* RUANG CEO PRIVASI (clickable) */}
       <mesh
-        position={[-3.25, 6.42, -3.55]}
+        position={[-3.725, 6.42, -3.55]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Ruang CEO (Privasi)");
         }}
       >
-        <planeGeometry args={[3.1, 5.7]} />
+        <planeGeometry args={[2.65, 5.7]} />
         <meshStandardMaterial color="#1e293b" roughness={0.5} />
       </mesh>
-      <mesh position={[-4.85, 7.8, -3.55]}>
+      <mesh position={[-5.05, 7.8, -3.55]}>
         <boxGeometry args={[0.08, 2.75, 5.8]} />
         <meshStandardMaterial color="#475569" transparent opacity={0.6} roughness={0.65} />
       </mesh>
-      <mesh position={[-3.25, 7.8, -0.65]}>
-        <boxGeometry args={[3.2, 2.75, 0.08]} />
+      <mesh position={[-3.725, 7.8, -0.65]}>
+        <boxGeometry args={[2.65, 2.75, 0.08]} />
         <meshStandardMaterial color="#475569" transparent opacity={0.6} roughness={0.65} />
       </mesh>
-      <mesh position={[-3.25, 7.65, -0.6]}>
-        <boxGeometry args={[3.22, 0.9, 0.02]} />
+      <mesh position={[-3.725, 7.65, -0.6]}>
+        <boxGeometry args={[2.67, 0.9, 0.02]} />
         <meshStandardMaterial color="#334155" roughness={0.8} />
       </mesh>
-      <mesh position={[-4.86, 7.65, -3.55]}>
+      <mesh position={[-5.06, 7.65, -3.55]}>
         <boxGeometry args={[0.02, 0.9, 5.82]} />
         <meshStandardMaterial color="#334155" roughness={0.8} />
       </mesh>
       <TextPillBillboard
         text="Ruang CEO (Privasi)"
-        position={[-3.25, 9.0, -0.65]}
+        position={[-3.725, 9.0, -0.65]}
         scale={[2.15, 0.4]}
         borderColor="#f59e0b"
         bgColor="rgba(15, 23, 42, 0.96)"
@@ -3702,14 +3757,14 @@ function OfficeBuilding3D({
 
       {/* L3 Studio Suara (Front-Right Lantai 3, z in [-2.1, 3.7]) */}
       <mesh
-        position={[4.95, 6.41, 0.8]}
+        position={[5.775, 6.41, 0.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Studio Suara");
         }}
       >
-        <planeGeometry args={[6.5, 5.7]} />
+        <planeGeometry args={[6.7, 5.7]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
@@ -3725,7 +3780,7 @@ function OfficeBuilding3D({
       </mesh>
       <TextPillBillboard
         text="Studio Suara"
-        position={[4.95, 9.0, 0.9]}
+        position={[5.775, 9.0, 0.9]}
         scale={[1.8, 0.4]}
         borderColor="#10b981"
         onClick={() => onSelectRoom("Studio Suara")}
@@ -3742,22 +3797,22 @@ function OfficeBuilding3D({
         rightDoorZs={[-1.0]}
         onSelectFloor={() => onSelectPreset("floor2")}
       />
-      <WallTvDisplay position={[-4.95, 4.9, -6.56]} kind="edit-queue" tick={tvTick} />
-      <WallTvDisplay position={[4.95, 4.9, -6.56]} kind="motion-board" tick={tvTick} />
+      <WallTvDisplay position={[-5.75, 4.9, -6.56]} kind="edit-queue" tick={tvTick} />
+      <WallTvDisplay position={[5.75, 4.9, -6.56]} kind="motion-board" tick={tvTick} />
 
       <mesh
-        position={[-4.95, 3.21, -1.2]}
+        position={[-5.775, 3.21, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Ruang Editing");
         }}
       >
-        <planeGeometry args={[6.5, 9.6]} />
+        <planeGeometry args={[6.7, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
-        position={[-4.1, 3.22, -1.0]}
+        position={[-4.4, 3.22, -1.0]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -3769,25 +3824,25 @@ function OfficeBuilding3D({
       </mesh>
       <TextPillBillboard
         text="Ruang Editing"
-        position={[-4.95, 5.8, -0.5]}
+        position={[-5.75, 5.8, -0.5]}
         scale={[1.8, 0.4]}
         borderColor="#f97316"
         onClick={() => onSelectRoom("Ruang Editing")}
       />
 
       <mesh
-        position={[4.95, 3.21, -1.2]}
+        position={[5.775, 3.21, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Studio Motion");
         }}
       >
-        <planeGeometry args={[6.5, 9.6]} />
+        <planeGeometry args={[6.7, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
-        position={[4.1, 3.22, -1.0]}
+        position={[4.4, 3.22, -1.0]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -3799,7 +3854,7 @@ function OfficeBuilding3D({
       </mesh>
       <TextPillBillboard
         text="Studio Motion"
-        position={[4.95, 5.8, -0.5]}
+        position={[5.75, 5.8, -0.5]}
         scale={[1.8, 0.4]}
         borderColor="#eab308"
         onClick={() => onSelectRoom("Studio Motion")}
@@ -3844,22 +3899,22 @@ function OfficeBuilding3D({
         rightDoorZs={[-0.5]}
         onSelectFloor={() => onSelectPreset("floor1")}
       />
-      <WallTvDisplay position={[-4.95, 1.7, -6.56]} kind="research-chart" tick={tvTick} />
-      <WallTvDisplay position={[4.95, 1.7, -6.56]} kind="qc-notice" tick={tvTick} />
+      <WallTvDisplay position={[-5.75, 1.7, -6.56]} kind="research-chart" tick={tvTick} />
+      <WallTvDisplay position={[5.75, 1.7, -6.56]} kind="qc-notice" tick={tvTick} />
 
       <mesh
-        position={[-4.95, 0.01, -1.2]}
+        position={[-5.775, 0.01, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Riset & Analisis");
         }}
       >
-        <planeGeometry args={[6.5, 9.6]} />
+        <planeGeometry args={[6.7, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
-        position={[-4.9, 0.02, -1.4]}
+        position={[-5.15, 0.02, -1.4]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -3871,25 +3926,25 @@ function OfficeBuilding3D({
       </mesh>
       <TextPillBillboard
         text="Riset & Analisis"
-        position={[-4.95, 2.6, -0.5]}
+        position={[-5.75, 2.6, -0.5]}
         scale={[1.95, 0.4]}
         borderColor="#06b6d4"
         onClick={() => onSelectRoom("Riset & Analisis")}
       />
 
       <mesh
-        position={[4.95, 0.01, -1.2]}
+        position={[5.775, 0.01, -1.2]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("SEO, Naskah & QC");
         }}
       >
-        <planeGeometry args={[6.5, 9.6]} />
+        <planeGeometry args={[6.7, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
-        position={[4.8, 0.02, -0.4]}
+        position={[5.25, 0.02, -0.4]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -3901,7 +3956,7 @@ function OfficeBuilding3D({
       </mesh>
       <TextPillBillboard
         text="SEO, Naskah & QC"
-        position={[4.95, 2.6, -0.5]}
+        position={[5.75, 2.6, -0.5]}
         scale={[2.05, 0.4]}
         borderColor="#f43f5e"
         onClick={() => onSelectRoom("SEO, Naskah & QC")}
