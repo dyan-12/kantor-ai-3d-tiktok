@@ -36,168 +36,44 @@ const FLOOR_Y: Record<number, number> = {
 };
 
 const WORK_SPOTS: Record<string, WorkSpot> = {
-  // LANTAI 3 (y = 6.4) — CEO di Ruang Privasi (-3.2), Strategi di depan, Studio Suara di kanan
-  "ceo-orchestrator": {
-    position: [-3.2, 6.4, -2.6],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "creative-director": {
-    position: [-3.2, 6.4, 1.8],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "strategy-advisor": {
-    position: [-6.4, 6.4, 1.6],
-    rotationY: Math.PI / 2,
-    pose: "desk",
-  },
-  "audio-engineer-1": {
-    position: [6.4, 6.4, -3.4],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
-  "audio-engineer-2": {
-    position: [6.4, 6.4, -1.2],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
-  "audio-engineer-3": {
-    position: [6.4, 6.4, 1.0],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
+  // LANTAI 3 (y = 6.4)
+  "ceo-orchestrator": { position: [-3.2, 6.4, -2.6], rotationY: 0, pose: "desk" },
+  "creative-director": { position: [-3.2, 6.4, 1.8], rotationY: Math.PI, pose: "desk" },
+  "strategy-advisor": { position: [-6.4, 6.4, 1.6], rotationY: Math.PI / 2, pose: "desk" },
+  "audio-engineer-1": { position: [6.4, 6.4, -3.4], rotationY: -Math.PI / 2, pose: "desk" },
+  "audio-engineer-2": { position: [6.4, 6.4, -1.2], rotationY: -Math.PI / 2, pose: "desk" },
+  "audio-engineer-3": { position: [6.4, 6.4, 1.0], rotationY: -Math.PI / 2, pose: "desk" },
 
-  // LANTAI 2 (y = 3.2) — Editing kiri hadap kanan, Motion kanan hadap kiri
-  "video-editor": {
-    position: [-6.4, 3.2, -3.8],
-    rotationY: Math.PI / 2,
-    pose: "desk",
-  },
-  "video-editor-2": {
-    position: [-6.4, 3.2, -1.8],
-    rotationY: Math.PI / 2,
-    pose: "desk",
-  },
-  "video-editor-3": {
-    position: [-6.4, 3.2, 0.2],
-    rotationY: Math.PI / 2,
-    pose: "desk",
-  },
-  "video-editor-4": {
-    position: [-6.4, 3.2, 2.2],
-    rotationY: Math.PI / 2,
-    pose: "desk",
-  },
-  "motion-designer-1": {
-    position: [6.4, 3.2, -3.8],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
-  "motion-designer-2": {
-    position: [6.4, 3.2, -1.8],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
-  "motion-designer-3": {
-    position: [6.4, 3.2, 0.2],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
-  "motion-designer-4": {
-    position: [6.4, 3.2, 2.2],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
+  // LANTAI 2 (y = 3.2)
+  "video-editor": { position: [-6.4, 3.2, -3.8], rotationY: Math.PI / 2, pose: "desk" },
+  "video-editor-2": { position: [-6.4, 3.2, -1.8], rotationY: Math.PI / 2, pose: "desk" },
+  "video-editor-3": { position: [-6.4, 3.2, 0.2], rotationY: Math.PI / 2, pose: "desk" },
+  "video-editor-4": { position: [-6.4, 3.2, 2.2], rotationY: Math.PI / 2, pose: "desk" },
+  "motion-designer-1": { position: [6.4, 3.2, -3.8], rotationY: -Math.PI / 2, pose: "desk" },
+  "motion-designer-2": { position: [6.4, 3.2, -1.8], rotationY: -Math.PI / 2, pose: "desk" },
+  "motion-designer-3": { position: [6.4, 3.2, 0.2], rotationY: -Math.PI / 2, pose: "desk" },
+  "motion-designer-4": { position: [6.4, 3.2, 2.2], rotationY: -Math.PI / 2, pose: "desk" },
 
-  // LANTAI 1 (y = 0.0) — Berhadapan Depan (+Z) dan Belakang (-Z)
-  "video-analyst": {
-    position: [-6.2, 0, -2.8],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "research-analyst-2": {
-    position: [-3.4, 0, -2.8],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "research-analyst-3": {
-    position: [-6.2, 0, -0.4],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "research-analyst-4": {
-    position: [-3.4, 0, -0.4],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "script-copywriter": {
-    position: [3.2, 0, -2.8],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "script-copywriter-2": {
-    position: [6.0, 0, -2.8],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "seo-specialist-1": {
-    position: [3.2, 0, -0.4],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "seo-specialist-2": {
-    position: [6.0, 0, -0.4],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "qc-approval-officer": {
-    position: [3.2, 0, 2.0],
-    rotationY: 0,
-    pose: "desk",
-  },
-  "qc-assistant": {
-    position: [6.0, 0, 2.0],
-    rotationY: Math.PI,
-    pose: "desk",
-  },
-  "tiktok-publisher": {
-    position: [6.3, 0, 3.6],
-    rotationY: -Math.PI / 2,
-    pose: "desk",
-  },
+  // LANTAI 1 (y = 0.0)
+  "video-analyst": { position: [-6.2, 0, -2.8], rotationY: 0, pose: "desk" },
+  "research-analyst-2": { position: [-3.4, 0, -2.8], rotationY: 0, pose: "desk" },
+  "research-analyst-3": { position: [-6.2, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "research-analyst-4": { position: [-3.4, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "script-copywriter": { position: [3.2, 0, -2.8], rotationY: 0, pose: "desk" },
+  "script-copywriter-2": { position: [6.0, 0, -2.8], rotationY: 0, pose: "desk" },
+  "seo-specialist-1": { position: [3.2, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "seo-specialist-2": { position: [6.0, 0, -0.4], rotationY: Math.PI, pose: "desk" },
+  "qc-approval-officer": { position: [3.2, 0, 2.0], rotationY: 0, pose: "desk" },
+  "qc-assistant": { position: [6.0, 0, 2.0], rotationY: Math.PI, pose: "desk" },
+  "tiktok-publisher": { position: [6.3, 0, 3.6], rotationY: -Math.PI / 2, pose: "desk" },
 
   // Operasional, Game, Pantry & Lounge
-  "game-break-1": {
-    position: [-6.9, 6.4, -2.1],
-    rotationY: Math.PI / 2,
-    pose: "standing",
-  },
-  "game-break-2": {
-    position: [-5.6, 6.4, -3.5],
-    rotationY: 0,
-    pose: "standing",
-  },
-  "lounge-coffee-1": {
-    position: [-3.6, 3.2, 4.9],
-    rotationY: Math.PI,
-    pose: "lounge",
-  },
-  "pantry-eat-1": {
-    position: [4.6, 3.2, 4.9],
-    rotationY: Math.PI,
-    pose: "lounge",
-  },
-  "rest-break-1": {
-    position: [5.0, 0, 5.1],
-    rotationY: Math.PI,
-    pose: "lounge",
-  },
-  "lobby-admin": {
-    position: [-5.2, 0, 5.4],
-    rotationY: 0,
-    pose: "standing",
-  },
+  "game-break-1": { position: [-7.1, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing" },
+  "game-break-2": { position: [-5.7, 6.4, -3.4], rotationY: 0, pose: "standing" },
+  "lounge-coffee-1": { position: [-3.6, 3.2, 4.9], rotationY: Math.PI, pose: "lounge" },
+  "pantry-eat-1": { position: [4.6, 3.2, 4.9], rotationY: Math.PI, pose: "lounge" },
+  "rest-break-1": { position: [5.0, 0, 5.1], rotationY: Math.PI, pose: "lounge" },
+  "lobby-admin": { position: [-5.2, 0, 5.4], rotationY: 0, pose: "standing" },
 };
 
 const BREAK_SPOTS: Record<
@@ -322,15 +198,12 @@ function createMonitorTexture(active: boolean): THREE.CanvasTexture {
     } else {
       ctx.fillStyle = "#0b1222";
       ctx.fillRect(0, 0, 256, 144);
-      // Top app bar
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(0, 0, 256, 18);
       ctx.fillStyle = "#38bdf8";
       ctx.fillRect(8, 6, 32, 6);
-      // Left sidebar
       ctx.fillStyle = "#111c33";
       ctx.fillRect(0, 18, 48, 126);
-      // Video / Code preview window
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(56, 26, 122, 66);
       ctx.fillStyle = "#38bdf8";
@@ -339,12 +212,10 @@ function createMonitorTexture(active: boolean): THREE.CanvasTexture {
       ctx.fillRect(64, 48, 96, 6);
       ctx.fillStyle = "#10b981";
       ctx.fillRect(64, 60, 56, 6);
-      // Right inspector
       ctx.fillStyle = "#16223d";
       ctx.fillRect(184, 26, 64, 66);
       ctx.fillStyle = "#f59e0b";
       ctx.fillRect(190, 34, 46, 6);
-      // Timeline tracks at bottom
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(56, 98, 192, 38);
       ctx.fillStyle = "#06b6d4";
@@ -359,6 +230,171 @@ function createMonitorTexture(active: boolean): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
+}
+
+type TvChannelKind =
+  | "game-scores"
+  | "ceo-kpi"
+  | "audio-wave"
+  | "edit-queue"
+  | "motion-board"
+  | "research-chart"
+  | "qc-notice";
+
+function paintTvChannel(
+  canvas: HTMLCanvasElement,
+  kind: TvChannelKind,
+  tick: number
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.fillStyle = "#0a1020";
+  ctx.fillRect(0, 0, 320, 180);
+
+  // Header strip
+  ctx.fillStyle = "#16203b";
+  ctx.fillRect(0, 0, 320, 32);
+
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 14px system-ui, sans-serif";
+
+  if (kind === "game-scores") {
+    ctx.fillStyle = "#e879f9";
+    ctx.fillText("LIVE GAME & LEADERBOARD", 12, 16);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText(`PINGPONG: BAGAS ${10 + (tick % 3)} - 8 GALIH`, 14, 62);
+    ctx.fillStyle = "#22c55e";
+    ctx.fillRect(16, 86, 288, 12);
+    ctx.fillStyle = "#a855f7";
+    ctx.fillRect(16, 86, 150 + (tick % 4) * 20, 12);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("Turnamen Santai Lantai 3 • Istirahat Aktif", 14, 134);
+  } else if (kind === "ceo-kpi") {
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText("PAPAN EKSEKUTIF • AGEN AI BG DYAN", 12, 16);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Target Harian: 5 Konten FYP (Tools AI)", 14, 58);
+    const bars = [0.7, 0.9, 0.55, 0.85];
+    bars.forEach((b, i) => {
+      const h = Math.round((b + ((tick + i) % 2) * 0.08) * 65);
+      ctx.fillStyle = i % 2 === 0 ? "#38bdf8" : "#10b981";
+      ctx.fillRect(24 + i * 68, 156 - h, 42, h);
+    });
+  } else if (kind === "audio-wave") {
+    ctx.fillStyle = "#34d399";
+    ctx.fillText("ON AIR • STUDIO SUARA LANTAI 3", 12, 16);
+    for (let i = 0; i < 18; i++) {
+      const h = 20 + Math.round(Math.abs(Math.sin(tick * 0.9 + i * 0.6)) * 95);
+      ctx.fillStyle = h > 85 ? "#f59e0b" : "#10b981";
+      ctx.fillRect(14 + i * 16, 155 - h, 10, h);
+    }
+  } else if (kind === "edit-queue") {
+    ctx.fillStyle = "#fb923c";
+    ctx.fillText("PEMBERITAHUAN KERJA • EDITING", 12, 16);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("Status: Siap Render FFmpeg 9:16", 14, 56);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(14, 78, 292, 22);
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(14, 78, 140 + ((tick * 35) % 150), 22);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "13px monospace";
+    ctx.fillText("1080x1920 • H.264 • 30fps • Audio Sync", 14, 134);
+  } else if (kind === "motion-board") {
+    ctx.fillStyle = "#facc15";
+    ctx.fillText("STUDIO MOTION • PREVIEW KEYFRAME", 12, 16);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = 0; x <= 280; x += 20) {
+      const y = 110 + Math.sin((x + tick * 25) * 0.03) * 35;
+      if (x === 0) ctx.moveTo(20 + x, y);
+      else ctx.lineTo(20 + x, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "13px sans-serif";
+    ctx.fillText("Hook 3s Text Motion + Dynamic Subtitle", 16, 160);
+  } else if (kind === "research-chart") {
+    ctx.fillStyle = "#22d3ee";
+    ctx.fillText("GRAFIK KINERJA CAPAIAN & TREN FYP", 12, 16);
+    ctx.strokeStyle = "#22d3ee";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const pts = [138, 122, 126, 98, 86, 68, 52 - (tick % 3) * 4];
+    pts.forEach((py, i) => {
+      const px = 22 + i * 45;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.fillStyle = "#10b981";
+    ctx.font = "bold 14px monospace";
+    ctx.fillText("TREN AI +42% • RETENSION 94%", 16, 160);
+  } else {
+    ctx.fillStyle = "#fb7185";
+    ctx.fillText("PEMBERITAHUAN QC & APPROVAL", 12, 16);
+    ctx.fillStyle = "#fde047";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("1. Pilih Ide Lolos QC -> Bos Dyan", 14, 62);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("2. Setujui Naskah -> Produksi", 14, 96);
+    ctx.fillStyle = "#34d399";
+    ctx.fillText("3. Konfirmasi Upload -> Publisher", 14, 130);
+  }
+}
+
+function WallTvDisplay({
+  position,
+  rotationY = 0,
+  kind,
+  tick,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  kind: TvChannelKind;
+  tick: number;
+}) {
+  const texture = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 320;
+    c.height = 180;
+    paintTvChannel(c, kind, tick);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, [kind, tick]);
+
+  useEffect(() => {
+    return () => texture.dispose();
+  }, [texture]);
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Dark TV Bezel */}
+      <mesh castShadow>
+        <boxGeometry args={[2.1, 1.24, 0.08]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.3} />
+      </mesh>
+      {/* Glowing Live Screen */}
+      <mesh position={[0, 0, 0.045]}>
+        <planeGeometry args={[1.94, 1.09]} />
+        <meshStandardMaterial
+          map={texture}
+          emissive="#ffffff"
+          emissiveMap={texture}
+          emissiveIntensity={0.85}
+          roughness={0.2}
+        />
+      </mesh>
+    </group>
+  );
 }
 
 function TextPillBillboard({
@@ -628,24 +664,29 @@ function WaterDispenser({ position }: { position: [number, number, number] }) {
   );
 }
 
+interface MotionAnimInput {
+  sitBlend: number; // 0 = standing upright, 1 = seated
+  isWalking: boolean;
+  stridePhase: number;
+}
+
 function HumanAvatar({
   agent,
-  pose,
   statusColor,
-  isWalking,
 }: {
   agent: AgentRecord;
-  pose: "desk" | "standing" | "lounge";
   statusColor: string;
-  isWalking: boolean;
 }) {
   const headRef = useRef<THREE.Group>(null);
-  const leftArmRef = useRef<THREE.Mesh>(null);
-  const rightArmRef = useRef<THREE.Mesh>(null);
-  const torsoRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const leftThighRef = useRef<THREE.Group>(null);
+  const rightThighRef = useRef<THREE.Group>(null);
+  const leftShinRef = useRef<THREE.Group>(null);
+  const rightShinRef = useRef<THREE.Group>(null);
+  const bodyRootRef = useRef<THREE.Group>(null);
   const tRef = useRef(0);
 
-  const isStanding = pose === "standing" || isWalking;
   const isFemale = agent.gender === "female";
   const torsoW = isFemale ? 0.3 : 0.35;
   const hairColor = "#1f1b18";
@@ -653,91 +694,133 @@ function HumanAvatar({
   useFrame((_, delta) => {
     tRef.current += delta;
     const t = tRef.current;
+    const parentMotion = bodyRootRef.current?.parent?.userData?.motion as
+      | MotionAnimInput
+      | undefined;
+    const motion: MotionAnimInput = parentMotion ?? {
+      sitBlend: 1,
+      isWalking: false,
+      stridePhase: 0,
+    };
 
-    if (isWalking || agent.activity === "Jalan") {
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.x = Math.sin(t * 5) * 0.4;
-        rightArmRef.current.rotation.x = -Math.sin(t * 5) * 0.4;
+    const sit = motion.sitBlend;
+
+    // Hip height smoothly lowers from standing (0.56) to seated (0.45) + subtle walking bounce
+    if (bodyRootRef.current) {
+      const walkBob = motion.isWalking
+        ? Math.abs(Math.sin(motion.stridePhase)) * 0.03
+        : 0;
+      bodyRootRef.current.position.y = THREE.MathUtils.lerp(0.56, 0.45, sit) + walkBob;
+      bodyRootRef.current.position.z = THREE.MathUtils.lerp(0, -0.04, sit);
+    }
+
+    // Leg articulation: walking strides vs standing vs sitting bend
+    if (motion.isWalking) {
+      const s = motion.stridePhase;
+      const swing = Math.sin(s) * 0.55;
+      if (leftThighRef.current && rightThighRef.current) {
+        leftThighRef.current.rotation.x = swing;
+        rightThighRef.current.rotation.x = -swing;
       }
-      if (headRef.current) headRef.current.rotation.x = 0;
-    } else if (agent.status === "WORKING" || agent.activity === "Kerja") {
+      if (leftShinRef.current && rightShinRef.current) {
+        leftShinRef.current.rotation.x = Math.max(0, -Math.sin(s) * 0.5);
+        rightShinRef.current.rotation.x = Math.max(0, Math.sin(s) * 0.5);
+      }
       if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.x = -0.95 + Math.sin(t * 9) * 0.16;
-        rightArmRef.current.rotation.x = -0.95 + Math.cos(t * 9) * 0.16;
+        leftArmRef.current.rotation.x = -swing * 0.65;
+        rightArmRef.current.rotation.x = swing * 0.65;
       }
       if (headRef.current) {
-        headRef.current.rotation.y = Math.sin(t * 1.8) * 0.08;
-        headRef.current.rotation.x = 0.05;
-      }
-    } else if (agent.activity === "Istirahat") {
-      // Gently nod head while resting / dozing ("zzz...")
-      if (headRef.current) {
-        headRef.current.rotation.x = 0.22 + Math.sin(t * 1.1) * 0.08;
-      }
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.x = -0.35;
-        rightArmRef.current.rotation.x = -0.35;
-      }
-    } else if (agent.activity === "Main Game") {
-      if (rightArmRef.current) {
-        rightArmRef.current.rotation.x = -0.7 + Math.sin(t * 5) * 0.45;
-      }
-      if (torsoRef.current) {
-        torsoRef.current.position.x = Math.sin(t * 2.2) * 0.1;
-      }
-    } else if (agent.activity === "Ngobrol") {
-      if (headRef.current) {
-        headRef.current.rotation.y = Math.sin(t * 2.8) * 0.28;
         headRef.current.rotation.x = 0;
-      }
-    } else if (agent.activity === "Ngopi" || agent.activity === "Makan") {
-      if (rightArmRef.current) {
-        rightArmRef.current.rotation.x = -0.82 + Math.sin(t * 1.6) * 0.22;
+        headRef.current.rotation.y = Math.sin(t * 1.4) * 0.05;
       }
     } else {
-      if (leftArmRef.current && rightArmRef.current) {
-        leftArmRef.current.rotation.x = -0.35;
-        rightArmRef.current.rotation.x = -0.35;
+      // Smoothly bend thighs forward (-PI/2) and shins down (+PI/2) as sitBlend -> 1
+      const hipBend = -sit * (Math.PI / 2);
+      const kneeBend = sit * (Math.PI / 2);
+      if (leftThighRef.current && rightThighRef.current) {
+        leftThighRef.current.rotation.x = hipBend;
+        rightThighRef.current.rotation.x = hipBend;
+      }
+      if (leftShinRef.current && rightShinRef.current) {
+        leftShinRef.current.rotation.x = kneeBend;
+        rightShinRef.current.rotation.x = kneeBend;
+      }
+
+      if (agent.status === "WORKING" || agent.activity === "Kerja") {
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -0.95 + Math.sin(t * 9) * 0.14;
+          rightArmRef.current.rotation.x = -0.95 + Math.cos(t * 9) * 0.14;
+        }
+        if (headRef.current) {
+          headRef.current.rotation.y = Math.sin(t * 1.8) * 0.08;
+          headRef.current.rotation.x = 0.06;
+        }
+      } else if (agent.activity === "Istirahat") {
+        if (headRef.current) {
+          headRef.current.rotation.x = 0.25 + Math.sin(t * 1.0) * 0.08;
+        }
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -0.35;
+          rightArmRef.current.rotation.x = -0.35;
+        }
+      } else if (agent.activity === "Main Game") {
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.75 + Math.sin(t * 4.5) * 0.45;
+        }
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.3;
+      } else if (agent.activity === "Ngobrol") {
+        if (headRef.current) {
+          headRef.current.rotation.y = Math.sin(t * 2.4) * 0.26;
+          headRef.current.rotation.x = 0;
+        }
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -0.35 + Math.sin(t * 2.2) * 0.15;
+          rightArmRef.current.rotation.x = -0.45 + Math.cos(t * 2.2) * 0.18;
+        }
+      } else if (agent.activity === "Ngopi" || agent.activity === "Makan") {
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.82 + Math.sin(t * 1.6) * 0.22;
+        }
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.3;
+      } else {
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -0.25;
+          rightArmRef.current.rotation.x = -0.25;
+        }
       }
     }
   });
 
-  const seatY = isStanding ? 0.56 : 0.46;
-
   return (
-    <group ref={torsoRef} position={[0, seatY, 0]}>
-      {/* Legs */}
-      {isStanding ? (
-        <>
-          <mesh position={[-0.09, -0.28, 0]} castShadow>
-            <boxGeometry args={[0.11, 0.54, 0.13]} />
-            <meshStandardMaterial color="#1e293b" />
-          </mesh>
-          <mesh position={[0.09, -0.28, 0]} castShadow>
-            <boxGeometry args={[0.11, 0.54, 0.13]} />
-            <meshStandardMaterial color="#1e293b" />
-          </mesh>
-        </>
-      ) : (
-        <>
-          <mesh position={[-0.09, 0.04, 0.15]} castShadow>
-            <boxGeometry args={[0.11, 0.11, 0.32]} />
-            <meshStandardMaterial color="#1e293b" />
-          </mesh>
-          <mesh position={[0.09, 0.04, 0.15]} castShadow>
-            <boxGeometry args={[0.11, 0.11, 0.32]} />
-            <meshStandardMaterial color="#1e293b" />
-          </mesh>
-          <mesh position={[-0.09, -0.18, 0.26]} castShadow>
-            <boxGeometry args={[0.1, 0.36, 0.11]} />
+    <group ref={bodyRootRef} position={[0, 0.56, 0]}>
+      {/* Articulated Left Leg (Hip -> Thigh -> Knee -> Shin) */}
+      <group ref={leftThighRef} position={[-0.09, 0.06, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <boxGeometry args={[0.105, 0.28, 0.12]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+        <group ref={leftShinRef} position={[0, -0.28, 0]}>
+          <mesh position={[0, -0.14, 0]} castShadow>
+            <boxGeometry args={[0.095, 0.28, 0.11]} />
             <meshStandardMaterial color="#0f172a" />
           </mesh>
-          <mesh position={[0.09, -0.18, 0.26]} castShadow>
-            <boxGeometry args={[0.1, 0.36, 0.11]} />
+        </group>
+      </group>
+
+      {/* Articulated Right Leg */}
+      <group ref={rightThighRef} position={[0.09, 0.06, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <boxGeometry args={[0.105, 0.28, 0.12]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+        <group ref={rightShinRef} position={[0, -0.28, 0]}>
+          <mesh position={[0, -0.14, 0]} castShadow>
+            <boxGeometry args={[0.095, 0.28, 0.11]} />
             <meshStandardMaterial color="#0f172a" />
           </mesh>
-        </>
-      )}
+        </group>
+      </group>
 
       {/* Torso */}
       <RoundedBox
@@ -749,10 +832,9 @@ function HumanAvatar({
         <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
       </RoundedBox>
 
-      {/* ID Card + Lanyard on Chest */}
+      {/* ID Card + Lanyard */}
       {agent.hasIdCard && (
         <group position={[0, 0.32, 0.11]}>
-          {/* Lanyard strap */}
           <mesh position={[-0.05, 0.08, 0]} rotation={[0, 0, -0.3]}>
             <boxGeometry args={[0.025, 0.18, 0.015]} />
             <meshStandardMaterial color="#0284c7" />
@@ -761,7 +843,6 @@ function HumanAvatar({
             <boxGeometry args={[0.025, 0.18, 0.015]} />
             <meshStandardMaterial color="#0284c7" />
           </mesh>
-          {/* White ID Badge */}
           <mesh position={[0, -0.02, 0.01]}>
             <boxGeometry args={[0.09, 0.11, 0.015]} />
             <meshStandardMaterial color="#f8fafc" />
@@ -773,15 +854,19 @@ function HumanAvatar({
         </group>
       )}
 
-      {/* Arms */}
-      <mesh ref={leftArmRef} position={[-(torsoW / 2 + 0.05), 0.33, 0.07]} castShadow>
-        <boxGeometry args={[0.085, 0.32, 0.085]} />
-        <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
-      </mesh>
-      <mesh ref={rightArmRef} position={[torsoW / 2 + 0.05, 0.33, 0.07]} castShadow>
-        <boxGeometry args={[0.085, 0.32, 0.085]} />
-        <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
-      </mesh>
+      {/* Pivoted Arms */}
+      <group ref={leftArmRef} position={[-(torsoW / 2 + 0.05), 0.44, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <boxGeometry args={[0.085, 0.3, 0.085]} />
+          <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
+        </mesh>
+      </group>
+      <group ref={rightArmRef} position={[torsoW / 2 + 0.05, 0.44, 0]}>
+        <mesh position={[0, -0.14, 0]} castShadow>
+          <boxGeometry args={[0.085, 0.3, 0.085]} />
+          <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
+        </mesh>
+      </group>
 
       {/* Head + Hair / Hijab + Glasses + Accessories */}
       <group ref={headRef} position={[0, 0.64, 0]}>
@@ -790,7 +875,6 @@ function HumanAvatar({
           <meshStandardMaterial color="#fed7aa" roughness={0.5} />
         </mesh>
 
-        {/* Hair Styles */}
         {agent.hairStyle === "hijab" && (
           <group>
             <mesh position={[0, 0.02, -0.02]}>
@@ -817,7 +901,6 @@ function HumanAvatar({
               <sphereGeometry args={[0.17, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
               <meshStandardMaterial color={hairColor} roughness={0.65} />
             </mesh>
-            {/* Hair tie + ponytail */}
             <mesh position={[0, 0.04, -0.18]}>
               <sphereGeometry args={[0.055, 8, 8]} />
               <meshStandardMaterial color="#f43f5e" />
@@ -848,7 +931,6 @@ function HumanAvatar({
               <sphereGeometry args={[0.172, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
               <meshStandardMaterial color={hairColor} roughness={0.65} />
             </mesh>
-            {/* Flowing back hair */}
             <mesh position={[0, -0.09, -0.11]}>
               <boxGeometry args={[0.28, 0.3, 0.12]} />
               <meshStandardMaterial color={hairColor} roughness={0.65} />
@@ -856,7 +938,6 @@ function HumanAvatar({
           </group>
         )}
 
-        {/* Glasses */}
         {agent.hasGlasses && (
           <group position={[0, 0.02, 0.155]}>
             <mesh position={[-0.055, 0, 0]}>
@@ -890,7 +971,6 @@ function HumanAvatar({
           </group>
         )}
 
-        {/* Accessories: Headset or Cap */}
         {agent.accessory === "headset" && (
           <group>
             <mesh position={[0, 0.06, 0]} rotation={[0, 0, Math.PI / 2]}>
@@ -921,7 +1001,6 @@ function HumanAvatar({
           </group>
         )}
 
-        {/* Subtle status accent strip if no glasses */}
         {!agent.hasGlasses && (
           <mesh position={[0, 0.02, 0.155]}>
             <boxGeometry args={[0.12, 0.025, 0.02]} />
@@ -969,7 +1048,6 @@ function WorkstationFurniture({
 
   return (
     <group position={spot.position} rotation={[0, spot.rotationY, 0]}>
-      {/* Desk */}
       <RoundedBox
         args={[1.38, 0.07, 0.68]}
         radius={0.02}
@@ -990,12 +1068,10 @@ function WorkstationFurniture({
           <meshStandardMaterial color="#334155" />
         </mesh>
       ))}
-      {/* Keyboard on desk */}
       <mesh position={[0, 0.72, 0.44]}>
         <boxGeometry args={[0.42, 0.02, 0.16]} />
         <meshStandardMaterial color={isLit ? "#334155" : "#0f172a"} />
       </mesh>
-      {/* Monitor: dark when standby, bright real-life workspace UI when working */}
       <group position={[0, 0.96, 0.74]}>
         <mesh castShadow>
           <boxGeometry args={[0.74, 0.42, 0.04]} />
@@ -1015,7 +1091,6 @@ function WorkstationFurniture({
           <pointLight position={[0, 0, -0.35]} intensity={0.45} distance={2.2} color="#7dd3fc" />
         )}
       </group>
-      {/* Rolling Chair */}
       <group position={[0, 0, 0]}>
         <mesh position={[0, 0.4, 0]}>
           <boxGeometry args={[0.4, 0.06, 0.38]} />
@@ -1054,17 +1129,107 @@ function WorkstationFurniture({
   );
 }
 
+type RoamPhase =
+  | "AT_SPOT"
+  | "STANDING_UP"
+  | "WALKING"
+  | "WAITING_LIFT"
+  | "ON_LIFT"
+  | "SITTING_DOWN";
+
+interface WaypointStep {
+  pos: THREE.Vector3;
+  kind: "walk" | "board_lift";
+}
+
 interface RoamState {
   pos: THREE.Vector3;
   rotY: number;
-  target: THREE.Vector3;
-  targetFloor: number;
-  targetRotY: number;
   currentFloor: number;
-  phase: "AT_SPOT" | "TO_LIFT" | "ON_LIFT" | "TO_TARGET";
+  phase: RoamPhase;
+  waypoints: WaypointStep[];
+  finalPos: THREE.Vector3;
+  finalFloor: number;
+  finalRotY: number;
+  finalPose: "desk" | "standing" | "lounge";
+  sitBlend: number;
+  stridePhase: number;
   nextChangeAt: number;
-  bubbleIndex: number;
-  isMoving: boolean;
+  hasPendingMove: boolean;
+}
+
+function buildCorridorPath(
+  fromPos: THREE.Vector3,
+  fromFloor: number,
+  toPos: THREE.Vector3,
+  toFloor: number
+): WaypointStep[] {
+  const steps: WaypointStep[] = [];
+  const corridorXFrom = fromPos.x >= 0 ? 0.65 : -0.65;
+  const corridorXTo = toPos.x >= 0 ? 0.65 : -0.65;
+
+  if (fromFloor !== toFloor) {
+    // 1. Exit room to central corridor on current floor
+    if (Math.abs(fromPos.x) > 1.2) {
+      steps.push({
+        pos: new THREE.Vector3(corridorXFrom, FLOOR_Y[fromFloor], fromPos.z),
+        kind: "walk",
+      });
+    }
+    // 2. Walk along corridor to elevator waiting spot
+    steps.push({
+      pos: new THREE.Vector3(corridorXFrom, FLOOR_Y[fromFloor], 2.7),
+      kind: "board_lift",
+    });
+    // 3. After exiting lift on targetFloor, walk to target z in corridor, then into room
+    steps.push({
+      pos: new THREE.Vector3(corridorXTo, FLOOR_Y[toFloor], toPos.z),
+      kind: "walk",
+    });
+    steps.push({
+      pos: toPos.clone(),
+      kind: "walk",
+    });
+    return steps;
+  }
+
+  // Same floor: walk via corridor if changing sides/rooms
+  const crossSides =
+    (fromPos.x < -1.5 && toPos.x > -1.5) ||
+    (fromPos.x > 1.5 && toPos.x < 1.5) ||
+    Math.abs(fromPos.z - toPos.z) > 2.4;
+
+  if (crossSides) {
+    steps.push({
+      pos: new THREE.Vector3(corridorXFrom, FLOOR_Y[fromFloor], fromPos.z),
+      kind: "walk",
+    });
+    steps.push({
+      pos: new THREE.Vector3(corridorXTo, FLOOR_Y[toFloor], toPos.z),
+      kind: "walk",
+    });
+  }
+  steps.push({ pos: toPos.clone(), kind: "walk" });
+  return steps;
+}
+
+function moveToward(
+  current: THREE.Vector3,
+  target: THREE.Vector3,
+  maxDist: number
+): boolean {
+  const dx = target.x - current.x;
+  const dz = target.z - current.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist <= maxDist) {
+    current.x = target.x;
+    current.z = target.z;
+    return true;
+  }
+  const ratio = maxDist / dist;
+  current.x += dx * ratio;
+  current.z += dz * ratio;
+  return false;
 }
 
 function OfficeWorldSimulation({
@@ -1093,6 +1258,7 @@ function OfficeWorldSimulation({
   const cabinRef = useRef<THREE.Group>(null);
   const groupRefs = useRef<Record<string, THREE.Group | null>>({});
   const roamMapRef = useRef<Record<string, RoamState>>({});
+
   const liftStateRef = useRef<{
     status: "IDLE" | "FETCHING" | "TRAVELING";
     riderId: string | null;
@@ -1104,16 +1270,16 @@ function OfficeWorldSimulation({
     cabinY: 0.75,
     targetY: 0.75,
   });
+
   const [bubbleTick, setBubbleTick] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setBubbleTick((prev) => (prev + 1) % 1000);
-    }, 3500);
+    }, 3600);
     return () => window.clearInterval(timer);
   }, []);
 
-  // Compute target home spots based on Neon DB state
   const baseAssignments = useMemo(() => {
     const slotCursor: Record<AgentActivity, number> = {
       Kerja: 0,
@@ -1167,72 +1333,108 @@ function OfficeWorldSimulation({
     });
   }, [agents]);
 
-  // Initialize / sync roam state map when agents change
+  // Helper to initiate a realistic transition (never teleport!)
+  function scheduleMove(
+    roam: RoamState,
+    destPos: [number, number, number],
+    destFloor: number,
+    destRotY: number,
+    destPose: "desk" | "standing" | "lounge"
+  ) {
+    roam.finalPos.set(...destPos);
+    roam.finalFloor = destFloor;
+    roam.finalRotY = destRotY;
+    roam.finalPose = destPose;
+    roam.hasPendingMove = true;
+    if (roam.phase === "AT_SPOT" || roam.phase === "SITTING_DOWN") {
+      roam.phase = roam.sitBlend > 0.05 ? "STANDING_UP" : "WALKING";
+      if (roam.phase === "WALKING") {
+        roam.waypoints = buildCorridorPath(
+          roam.pos,
+          roam.currentFloor,
+          roam.finalPos,
+          roam.finalFloor
+        );
+        roam.hasPendingMove = false;
+      }
+    }
+  }
+
   useEffect(() => {
     const now = performance.now() / 1000;
     for (const item of baseAssignments) {
       const id = item.agent.id;
       const existing = roamMapRef.current[id];
+      const initSit = item.homePose === "standing" ? 0 : 1;
+
       if (!existing) {
         roamMapRef.current[id] = {
           pos: new THREE.Vector3(...item.homePos),
           rotY: item.homeRotY,
-          target: new THREE.Vector3(...item.homePos),
-          targetFloor: item.homeFloor,
-          targetRotY: item.homeRotY,
           currentFloor: item.homeFloor,
           phase: "AT_SPOT",
-          nextChangeAt: now + 3 + Math.random() * 8,
-          bubbleIndex: Math.floor(Math.random() * SMALL_TALK_LINES.length),
-          isMoving: false,
+          waypoints: [],
+          finalPos: new THREE.Vector3(...item.homePos),
+          finalFloor: item.homeFloor,
+          finalRotY: item.homeRotY,
+          finalPose: item.homePose,
+          sitBlend: initSit,
+          stridePhase: 0,
+          nextChangeAt: now + 4 + Math.random() * 10,
+          hasPendingMove: false,
         };
-      } else if (
-        item.agent.status !== "IDLE" ||
-        item.agent.activity === "Kerja"
-      ) {
-        // Working / waiting agents return cleanly to their work desk
-        existing.target.set(...item.workSpot.position);
-        existing.targetFloor = item.agent.floor;
-        existing.targetRotY = item.workSpot.rotationY;
-        if (existing.currentFloor === item.agent.floor) {
-          existing.phase = "TO_TARGET";
-        } else if (liftStateRef.current.riderId === null) {
-          existing.phase = "TO_LIFT";
-          liftStateRef.current.riderId = id;
-          liftStateRef.current.status = "FETCHING";
-          liftStateRef.current.targetY =
-            FLOOR_Y[existing.currentFloor] + 0.75;
+      } else {
+        const isWorking =
+          item.agent.status !== "IDLE" || item.agent.activity === "Kerja";
+        const targetPos = isWorking ? item.workSpot.position : item.homePos;
+        const targetFloor = isWorking ? item.agent.floor : item.homeFloor;
+        const targetRotY = isWorking ? item.workSpot.rotationY : item.homeRotY;
+        const targetPose = isWorking ? item.workSpot.pose : item.homePose;
+
+        const distChanged =
+          existing.finalFloor !== targetFloor ||
+          Math.hypot(
+            existing.finalPos.x - targetPos[0],
+            existing.finalPos.z - targetPos[2]
+          ) > 0.25;
+
+        if (distChanged && existing.phase !== "ON_LIFT") {
+          scheduleMove(existing, targetPos, targetFloor, targetRotY, targetPose);
         }
       }
     }
   }, [baseAssignments]);
 
-  // Simulation loop: Event-driven lift & autonomous roaming
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const clampedDelta = Math.min(delta, 0.08);
     const lift = liftStateRef.current;
 
-    // 1. Update Elevator Cabin ONLY when someone wants to ride
+    // 1. Event-driven Lift movement (only moves when FETCHING or TRAVELING)
     if (lift.status !== "IDLE") {
       const diff = lift.targetY - lift.cabinY;
-      if (Math.abs(diff) > 0.04) {
-        lift.cabinY += Math.sign(diff) * Math.min(Math.abs(diff), delta * 2.6);
+      const liftSpeed = 2.0; // calm realistic elevator speed
+      if (Math.abs(diff) > 0.03) {
+        lift.cabinY += Math.sign(diff) * Math.min(Math.abs(diff), clampedDelta * liftSpeed);
       } else {
         lift.cabinY = lift.targetY;
       }
-      if (cabinRef.current) {
-        cabinRef.current.position.y = lift.cabinY;
-      }
-    } else if (cabinRef.current) {
+    }
+    if (cabinRef.current) {
       cabinRef.current.position.y = lift.cabinY;
     }
 
-    // 2. Move employees & trigger occasional cross-floor / corridor trips
+    const WALK_SPEED = 1.15; // calm real-life walking speed (~1.15 units/sec)
+    const SIT_TRANSITION_SPEED = 1.7; // ~0.6s to stand up or sit down
+
+    // 2. Step each employee state machine
     for (const item of baseAssignments) {
       const id = item.agent.id;
       const roam = roamMapRef.current[id];
       const grp = groupRefs.current[id];
       if (!roam || !grp) continue;
+
+      let walkingNow = false;
 
       const isIdleRoamer =
         item.agent.status === "IDLE" &&
@@ -1240,12 +1442,13 @@ function OfficeWorldSimulation({
         item.agent.id !== "tiktok-publisher" &&
         item.agent.id !== "ceo-orchestrator";
 
+      // Trigger occasional autonomous walking / cross-floor lift visit
       if (isIdleRoamer && roam.phase === "AT_SPOT" && t > roam.nextChangeAt) {
-        roam.nextChangeAt = t + 7 + Math.random() * 9;
-        // Occasionally pick another spot (including another floor via lift!)
+        roam.nextChangeAt = t + 9 + Math.random() * 11;
+
         const wantLiftTrip =
           lift.riderId === null &&
-          Math.random() < 0.45 &&
+          Math.random() < 0.35 &&
           (item.agent.activity === "Jalan" ||
             item.agent.activity === "Ngobrol" ||
             item.agent.activity === "Ngopi" ||
@@ -1258,95 +1461,168 @@ function OfficeWorldSimulation({
           const spotsOnFloor = Object.values(BREAK_SPOTS)
             .flat()
             .filter((s) => s.floor === nextFloor);
-          const dest =
-            spotsOnFloor.length > 0
-              ? spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)]
-              : {
-                  position: [
-                    0.5 * (Math.random() > 0.5 ? 1 : -1),
-                    FLOOR_Y[nextFloor],
-                    3.2,
-                  ] as [number, number, number],
-                  floor: nextFloor,
-                  rotationY: 0,
-                  pose: "standing" as const,
-                };
-          roam.target.set(...dest.position);
-          roam.targetFloor = dest.floor;
-          roam.targetRotY = dest.rotationY;
-          roam.phase = "TO_LIFT";
+          if (spotsOnFloor.length > 0) {
+            const dest =
+              spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
+            scheduleMove(
+              roam,
+              dest.position,
+              dest.floor,
+              dest.rotationY,
+              dest.pose
+            );
+          }
+        } else if (
+          item.agent.activity === "Jalan" ||
+          item.agent.activity === "Ngobrol"
+        ) {
+          const flY = FLOOR_Y[roam.currentFloor];
+          scheduleMove(
+            roam,
+            [(Math.random() - 0.5) * 1.2, flY, -2.5 + Math.random() * 7.2],
+            roam.currentFloor,
+            Math.random() * Math.PI * 2,
+            "standing"
+          );
+        }
+      }
+
+      // Phase Machine
+      if (roam.phase === "STANDING_UP") {
+        walkingNow = false;
+        roam.sitBlend = Math.max(0, roam.sitBlend - clampedDelta * SIT_TRANSITION_SPEED);
+        if (roam.sitBlend <= 0.01) {
+          roam.sitBlend = 0;
+          roam.waypoints = buildCorridorPath(
+            roam.pos,
+            roam.currentFloor,
+            roam.finalPos,
+            roam.finalFloor
+          );
+          roam.hasPendingMove = false;
+          roam.phase = "WALKING";
+        }
+      } else if (roam.phase === "WALKING") {
+        const nextWp = roam.waypoints[0];
+        if (!nextWp) {
+          walkingNow = false;
+          roam.phase = roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
+        } else {
+          walkingNow = true;
+          roam.stridePhase += clampedDelta * 5.6;
+          const dx = nextWp.pos.x - roam.pos.x;
+          const dz = nextWp.pos.z - roam.pos.z;
+          if (Math.hypot(dx, dz) > 0.05) {
+            const desiredYaw = Math.atan2(dx, dz);
+            roam.rotY = desiredYaw;
+          }
+
+          const arrived = moveToward(
+            roam.pos,
+            nextWp.pos,
+            WALK_SPEED * clampedDelta
+          );
+          if (arrived) {
+            roam.waypoints.shift();
+            if (nextWp.kind === "board_lift") {
+              roam.phase = "WAITING_LIFT";
+            } else if (roam.waypoints.length === 0) {
+              walkingNow = false;
+              roam.phase = roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
+            }
+          }
+        }
+      } else if (roam.phase === "WAITING_LIFT") {
+        walkingNow = false;
+        // Wait outside elevator until lift is free (or already claimed by this rider)
+        if (lift.riderId === null) {
           lift.riderId = id;
           lift.status = "FETCHING";
           lift.targetY = FLOOR_Y[roam.currentFloor] + 0.75;
-        } else {
-          // Walk near own corridor / social area on same floor
-          const floorY = FLOOR_Y[roam.currentFloor];
-          if (item.agent.activity === "Jalan" || item.agent.activity === "Ngobrol") {
-            roam.target.set(
-              (Math.random() - 0.5) * 1.4,
-              floorY,
-              -2.5 + Math.random() * 7.2
+        }
+        if (
+          lift.riderId === id &&
+          lift.status === "FETCHING" &&
+          Math.abs(lift.cabinY - (FLOOR_Y[roam.currentFloor] + 0.75)) < 0.05
+        ) {
+          // Step smoothly inside lift cabin
+          const cabinCenter = new THREE.Vector3(
+            0,
+            FLOOR_Y[roam.currentFloor],
+            1.6
+          );
+          walkingNow = true;
+          roam.stridePhase += clampedDelta * 5.2;
+          const inLift = moveToward(
+            roam.pos,
+            cabinCenter,
+            WALK_SPEED * clampedDelta
+          );
+          if (inLift) {
+            walkingNow = false;
+            roam.rotY = 0;
+            roam.phase = "ON_LIFT";
+            lift.status = "TRAVELING";
+            lift.targetY = FLOOR_Y[roam.finalFloor] + 0.75;
+          }
+        }
+      } else if (roam.phase === "ON_LIFT") {
+        walkingNow = false;
+        roam.pos.set(0, lift.cabinY - 0.75, 1.6);
+        const destLiftY = FLOOR_Y[roam.finalFloor] + 0.75;
+        if (Math.abs(lift.cabinY - destLiftY) < 0.04) {
+          // Step out of lift onto destination floor corridor
+          roam.currentFloor = roam.finalFloor;
+          roam.pos.set(0, FLOOR_Y[roam.finalFloor], 1.6);
+          const exitSpot = new THREE.Vector3(
+            roam.finalPos.x >= 0 ? 0.65 : -0.65,
+            FLOOR_Y[roam.finalFloor],
+            2.7
+          );
+          roam.waypoints.unshift({ pos: exitSpot, kind: "walk" });
+          lift.status = "IDLE";
+          lift.riderId = null;
+          roam.phase = "WALKING";
+        }
+      } else if (roam.phase === "SITTING_DOWN") {
+        walkingNow = false;
+        roam.rotY = roam.finalRotY;
+        roam.sitBlend = Math.min(1, roam.sitBlend + clampedDelta * SIT_TRANSITION_SPEED);
+        if (roam.sitBlend >= 0.99) {
+          roam.sitBlend = 1;
+          roam.phase = "AT_SPOT";
+        }
+      } else {
+        // AT_SPOT
+        walkingNow = false;
+        roam.rotY = roam.finalRotY;
+        const targetSit = roam.finalPose === "standing" ? 0 : 1;
+        if (Math.abs(roam.sitBlend - targetSit) > 0.01) {
+          roam.sitBlend = THREE.MathUtils.lerp(
+            roam.sitBlend,
+            targetSit,
+            Math.min(1, clampedDelta * 5)
+          );
+        }
+        if (roam.hasPendingMove) {
+          roam.phase = roam.sitBlend > 0.05 ? "STANDING_UP" : "WALKING";
+          if (roam.phase === "WALKING") {
+            roam.waypoints = buildCorridorPath(
+              roam.pos,
+              roam.currentFloor,
+              roam.finalPos,
+              roam.finalFloor
             );
-            roam.targetRotY = Math.random() * Math.PI * 2;
-            roam.phase = "TO_TARGET";
-          } else {
-            roam.target.set(...item.homePos);
-            roam.targetRotY = item.homeRotY;
-            roam.phase = "TO_TARGET";
+            roam.hasPendingMove = false;
           }
         }
       }
 
-      // Execute movement state machine
-      if (roam.phase === "TO_LIFT") {
-        const liftDoor = new THREE.Vector3(0, FLOOR_Y[roam.currentFloor], 1.6);
-        const dist = roam.pos.distanceTo(liftDoor);
-        if (dist > 0.12) {
-          roam.isMoving = true;
-          roam.pos.lerp(liftDoor, Math.min(1, delta * 2.4));
-          roam.rotY = Math.atan2(
-            liftDoor.x - roam.pos.x,
-            liftDoor.z - roam.pos.z
-          );
-        } else if (
-          Math.abs(lift.cabinY - (FLOOR_Y[roam.currentFloor] + 0.75)) < 0.08
-        ) {
-          roam.pos.copy(liftDoor);
-          roam.phase = "ON_LIFT";
-          lift.status = "TRAVELING";
-          lift.targetY = FLOOR_Y[roam.targetFloor] + 0.75;
-        }
-      } else if (roam.phase === "ON_LIFT") {
-        roam.isMoving = false;
-        roam.pos.set(0, lift.cabinY - 0.75, 1.6);
-        if (
-          Math.abs(lift.cabinY - (FLOOR_Y[roam.targetFloor] + 0.75)) < 0.06
-        ) {
-          roam.currentFloor = roam.targetFloor;
-          roam.pos.set(0, FLOOR_Y[roam.targetFloor], 2.7);
-          roam.phase = "TO_TARGET";
-          lift.status = "IDLE";
-          lift.riderId = null;
-        }
-      } else if (roam.phase === "TO_TARGET") {
-        const dist = roam.pos.distanceTo(roam.target);
-        if (dist > 0.08) {
-          roam.isMoving = true;
-          roam.pos.lerp(roam.target, Math.min(1, delta * 2.5));
-          roam.rotY = Math.atan2(
-            roam.target.x - roam.pos.x,
-            roam.target.z - roam.pos.z
-          );
-        } else {
-          roam.pos.copy(roam.target);
-          roam.rotY = roam.targetRotY;
-          roam.isMoving = false;
-          roam.phase = "AT_SPOT";
-        }
-      } else {
-        roam.isMoving = false;
-      }
-
+      grp.userData.motion = {
+        sitBlend: roam.sitBlend,
+        isWalking: walkingNow,
+        stridePhase: roam.stridePhase,
+      } satisfies MotionAnimInput;
       grp.position.copy(roam.pos);
       grp.rotation.y = roam.rotY;
     }
@@ -1420,7 +1696,6 @@ function OfficeWorldSimulation({
         </group>
       </group>
 
-      {/* Workstations + 31 Employees */}
       {baseAssignments.map((item, idx) => {
         const { agent, workSpot } = item;
         const isPublisher = agent.id === "tiktok-publisher";
@@ -1431,7 +1706,6 @@ function OfficeWorldSimulation({
         const isHighlighted =
           highlightedActivity !== "ALL" && agent.activity === highlightedActivity;
 
-        // Monitor lights up like real life when employee is working at their desk
         const isWorkingAtDesk =
           workSpot.pose === "desk" &&
           (agent.status === "WORKING" || agent.activity === "Kerja");
@@ -1480,9 +1754,7 @@ function OfficeWorldSimulation({
 
               <HumanAvatar
                 agent={agent}
-                pose={item.homePose}
                 statusColor={statusColor}
-                isWalking={agent.activity === "Jalan"}
               />
 
               <TextPillBillboard
@@ -1530,6 +1802,7 @@ function FloorDeck({
         <planeGeometry args={[3.1, 13.2]} />
         <meshStandardMaterial color="#1e294f" roughness={0.7} />
       </mesh>
+      {/* White Back Wall */}
       <mesh position={[0, 1.45, -6.7]}>
         <boxGeometry args={[16.8, 2.9, 0.18]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.75} />
@@ -1580,17 +1853,23 @@ function FloorDeck({
 }
 
 function OfficeBuilding3D() {
+  const [tvTick, setTvTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setTvTick((prev) => (prev + 1) % 100);
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <group>
-      {/* LANTAI 3 (y = 6.4): Kiri Belakang = Ruang Game | Kiri Tengah = Ruang CEO (Privasi) | Kanan = Studio Suara */}
+      {/* LANTAI 3 */}
       <FloorDeck y={6.4} label="LANTAI 3" accent="#a855f7" />
-
-      {/* Game Room Floor (far left back) */}
       <mesh position={[-6.55, 6.41, -2.5]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[3.3, 7.0]} />
         <meshStandardMaterial color="#141129" roughness={0.6} />
       </mesh>
-      {/* Pingpong Table */}
       <group position={[-6.4, 6.4, -2.1]}>
         <mesh position={[0, 0.56, 0]} castShadow>
           <boxGeometry args={[1.5, 0.08, 1.0]} />
@@ -1605,7 +1884,6 @@ function OfficeBuilding3D() {
           <meshStandardMaterial color="#1e293b" />
         </mesh>
       </group>
-      {/* Arcade Cabinets */}
       {[-7.5, -6.7].map((ax, i) => (
         <mesh key={i} position={[ax, 7.15, -5.8]} castShadow>
           <boxGeometry args={[0.65, 1.45, 0.6]} />
@@ -1623,12 +1901,16 @@ function OfficeBuilding3D() {
         borderColor="#a855f7"
       />
 
-      {/* RUANG CEO PRIVASI (Enclosed Frosted Privacy Glass Suite at [-4.85 to -1.65, z: -6.5 to -0.6]) */}
+      {/* Wall TV Displays on Floor 3 Back Wall */}
+      <WallTvDisplay position={[-6.5, 8.1, -6.56]} kind="game-scores" tick={tvTick} />
+      <WallTvDisplay position={[-3.25, 8.1, -6.56]} kind="ceo-kpi" tick={tvTick} />
+      <WallTvDisplay position={[4.95, 8.1, -6.56]} kind="audio-wave" tick={tvTick} />
+
+      {/* RUANG CEO PRIVASI */}
       <mesh position={[-3.25, 6.42, -3.55]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[3.1, 5.7]} />
         <meshStandardMaterial color="#1e293b" roughness={0.5} />
       </mesh>
-      {/* Frosted Privacy Glass Walls around CEO Office */}
       <mesh position={[-4.85, 7.8, -3.55]}>
         <boxGeometry args={[0.08, 2.75, 5.8]} />
         <meshPhysicalMaterial
@@ -1638,7 +1920,6 @@ function OfficeBuilding3D() {
           roughness={0.65}
         />
       </mesh>
-      {/* Privacy Front Glass + Door + Frosted Stripes */}
       <mesh position={[-3.25, 7.8, -0.65]}>
         <boxGeometry args={[3.2, 2.75, 0.08]} />
         <meshPhysicalMaterial
@@ -1648,7 +1929,6 @@ function OfficeBuilding3D() {
           roughness={0.65}
         />
       </mesh>
-      {/* Privacy Frosted Band across CEO Glass */}
       <mesh position={[-3.25, 7.65, -0.6]}>
         <boxGeometry args={[3.22, 0.9, 0.02]} />
         <meshStandardMaterial color="#334155" roughness={0.8} />
@@ -1657,7 +1937,6 @@ function OfficeBuilding3D() {
         <boxGeometry args={[0.02, 0.9, 5.82]} />
         <meshStandardMaterial color="#334155" roughness={0.8} />
       </mesh>
-      {/* Private Door Frame */}
       <mesh position={[-1.58, 7.5, -2.5]}>
         <boxGeometry args={[0.1, 2.2, 0.9]} />
         <meshStandardMaterial color="#0f172a" />
@@ -1670,7 +1949,7 @@ function OfficeBuilding3D() {
         bgColor="rgba(15, 23, 42, 0.96)"
       />
 
-      {/* L3 Sayap Kanan: Studio Suara (Green Carpet) */}
+      {/* L3 Studio Suara */}
       <mesh position={[4.95, 6.41, -1.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[6.5, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
@@ -1686,8 +1965,11 @@ function OfficeBuilding3D() {
         borderColor="#10b981"
       />
 
-      {/* LANTAI 2 (y = 3.2): Editing kiri + Studio Motion kanan + Pantry depan */}
+      {/* LANTAI 2 */}
       <FloorDeck y={3.2} label="LANTAI 2" accent="#f59e0b" />
+      <WallTvDisplay position={[-4.95, 4.9, -6.56]} kind="edit-queue" tick={tvTick} />
+      <WallTvDisplay position={[4.95, 4.9, -6.56]} kind="motion-board" tick={tvTick} />
+
       <mesh position={[-4.95, 3.21, -1.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[6.5, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
@@ -1731,8 +2013,11 @@ function OfficeBuilding3D() {
         borderColor="#d97706"
       />
 
-      {/* LANTAI 1 (y = 0.0): Riset & Analisis kiri + SEO/Naskah/QC kanan + Lobby Ungu */}
+      {/* LANTAI 1 */}
       <FloorDeck y={0} label="LANTAI 1" accent="#06b6d4" />
+      <WallTvDisplay position={[-4.95, 1.7, -6.56]} kind="research-chart" tick={tvTick} />
+      <WallTvDisplay position={[4.95, 1.7, -6.56]} kind="qc-notice" tick={tvTick} />
+
       <mesh position={[-4.95, 0.01, -1.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[6.5, 9.6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
