@@ -70,6 +70,7 @@ const ACTIVITY_PILLS: Array<{
   { key: "Ngopi", dotColor: "bg-orange-400" },
   { key: "Istirahat", dotColor: "bg-emerald-400" },
   { key: "Main Game", dotColor: "bg-pink-400" },
+  { key: "Karaoke", dotColor: "bg-fuchsia-400" },
   { key: "Jalan", dotColor: "bg-slate-400" },
 ];
 
@@ -268,6 +269,7 @@ export function AgencyWorkspace() {
       Ngopi: 0,
       Istirahat: 0,
       "Main Game": 0,
+      Karaoke: 0,
       Jalan: 0,
     };
     for (const a of snapshot?.agents ?? []) {

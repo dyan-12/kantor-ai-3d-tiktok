@@ -143,6 +143,8 @@ function getActivityBadgeStyle(activity: AgentActivity): string {
       return "bg-emerald-500/20 text-emerald-200 border-emerald-500/40";
     case "Main Game":
       return "bg-pink-500/20 text-pink-200 border-pink-500/40";
+    case "Karaoke":
+      return "bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-500/40";
     case "Jalan":
       return "bg-slate-700/60 text-slate-200 border-slate-600";
   }

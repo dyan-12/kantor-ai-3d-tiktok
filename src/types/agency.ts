@@ -7,6 +7,7 @@ export type AgentActivity =
   | "Ngopi"
   | "Istirahat"
   | "Main Game"
+  | "Karaoke"
   | "Jalan";
 
 export type AgentGender = "male" | "female";

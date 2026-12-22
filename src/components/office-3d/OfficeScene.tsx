@@ -17,6 +17,7 @@ export type CameraPreset = "overview" | "floor3" | "floor2" | "floor1" | "qc";
 export type RoomId =
   | "Ruang CEO (Privasi)"
   | "Ruang Game"
+  | "Ruang Karaoke"
   | "Studio Suara"
   | "Ruang Editing"
   | "Studio Motion"
@@ -41,7 +42,7 @@ interface OfficeSceneProps {
   onSelectPreset: (preset: CameraPreset) => void;
 }
 
-type HeldPropKind = "none" | "tablet" | "coffee" | "food" | "paddle";
+type HeldPropKind = "none" | "tablet" | "coffee" | "food" | "paddle" | "mic" | "dance";
 
 interface WorkSpot {
   position: [number, number, number];
@@ -72,7 +73,8 @@ const ROOM_CAMERA_TARGETS: Record<
 > = {
   "Ruang CEO (Privasi)": { pos: [-1.2, 9.2, 2.5], lookAt: [-3.3, 7.1, -3.2] },
   "Ruang Game": { pos: [-3.8, 9.4, 2.2], lookAt: [-6.6, 7.1, -2.5] },
-  "Studio Suara": { pos: [2.2, 9.4, 3.2], lookAt: [5.2, 7.1, -1.6] },
+  "Ruang Karaoke": { pos: [2.0, 9.3, -0.3], lookAt: [5.0, 7.2, -4.4] },
+  "Studio Suara": { pos: [2.2, 9.4, 4.2], lookAt: [5.4, 7.1, 0.8] },
   "Ruang Editing": { pos: [-2.2, 6.2, 3.6], lookAt: [-5.2, 3.9, -1.0] },
   "Studio Motion": { pos: [2.2, 6.2, 3.6], lookAt: [5.2, 3.9, -1.0] },
   "Pantry & Istirahat": { pos: [0.2, 6.2, 9.8], lookAt: [0.4, 3.9, 5.1] },
@@ -86,7 +88,8 @@ const ROOM_DOORS: RoomDoorDef[] = [
   // Lantai 3
   { id: "door-l3-ceo", floor: 3, x: -1.6, z: -2.2, side: "left", roomKey: "l3-ceo" },
   { id: "door-l3-strategi", floor: 3, x: -1.6, z: 1.5, side: "left", roomKey: "l3-left-front" },
-  { id: "door-l3-suara", floor: 3, x: 1.6, z: -1.0, side: "right", roomKey: "l3-right" },
+  { id: "door-l3-karaoke", floor: 3, x: 1.6, z: -4.2, side: "right", roomKey: "l3-karaoke" },
+  { id: "door-l3-suara", floor: 3, x: 1.6, z: 0.9, side: "right", roomKey: "l3-suara" },
   // Lantai 2
   { id: "door-l2-editing", floor: 2, x: -1.6, z: -1.0, side: "left", roomKey: "l2-left" },
   { id: "door-l2-motion", floor: 2, x: 1.6, z: -1.0, side: "right", roomKey: "l2-right" },
@@ -100,9 +103,9 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "ceo-orchestrator": { position: [-3.2, 6.4, -2.6], rotationY: 0, pose: "desk" },
   "creative-director": { position: [-3.2, 6.4, 1.8], rotationY: Math.PI, pose: "desk" },
   "strategy-advisor": { position: [-6.4, 6.4, 1.6], rotationY: Math.PI / 2, pose: "desk" },
-  "audio-engineer-1": { position: [6.4, 6.4, -3.4], rotationY: -Math.PI / 2, pose: "desk" },
-  "audio-engineer-2": { position: [6.4, 6.4, -1.2], rotationY: -Math.PI / 2, pose: "desk" },
-  "audio-engineer-3": { position: [6.4, 6.4, 1.0], rotationY: -Math.PI / 2, pose: "desk" },
+  "audio-engineer-1": { position: [6.4, 6.4, -1.1], rotationY: -Math.PI / 2, pose: "desk" },
+  "audio-engineer-2": { position: [6.4, 6.4, 0.7], rotationY: -Math.PI / 2, pose: "desk" },
+  "audio-engineer-3": { position: [6.4, 6.4, 2.5], rotationY: -Math.PI / 2, pose: "desk" },
 
   // LANTAI 2 (y = 3.2)
   "video-editor": { position: [-6.4, 3.2, -3.8], rotationY: Math.PI / 2, pose: "desk" },
@@ -218,8 +221,25 @@ const BREAK_SPOTS: Record<AgentActivity, BreakSpotDef[]> = {
     { position: [1.18, 0, -2.0], floor: 1, rotationY: Math.PI, pose: "standing", prop: "none" },
     { position: [-1.18, 3.2, -3.2], floor: 2, rotationY: 0, pose: "standing", prop: "none" },
   ],
+  Karaoke: [
+    { position: [4.35, 6.4, -4.95], floor: 3, rotationY: Math.PI, pose: "standing", prop: "mic" }, // Main singer on stage holding mic
+    { position: [5.55, 6.4, -4.95], floor: 3, rotationY: Math.PI, pose: "standing", prop: "dance" }, // Dancing buddy next to singer
+    { position: [3.15, 6.4, -4.65], floor: 3, rotationY: Math.PI, pose: "standing", prop: "dance" }, // Dancing near left speaker
+    { position: [4.21, 6.4, -3.25], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "mic" }, // Karaoke Sofa 1 singing seated
+    { position: [4.95, 6.4, -3.25], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "dance" }, // Karaoke Sofa 2 swaying & clapping
+    { position: [5.69, 6.4, -3.25], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "coffee" }, // Karaoke Sofa 3 enjoying music
+  ],
   Kerja: [],
 };
+
+const KARAOKE_LINES = [
+  "♪ Menyala abangkuhh ~ ♪",
+  "Asikk! Goyang terus gess!",
+  "♪ Bikin konten FYP hari ini ~ ♪",
+  "Suaranya bagus bgt bro, lanjut!",
+  "♪ Semangat tim Agen AI Bg Dyan ~ ♪",
+  "Wih tarik nada tinggi mantap!",
+];
 
 function makeSpotKey(floor: number, pos: [number, number, number]): string {
   return `${floor}:${Math.round(pos[0] * 10)}:${Math.round(pos[2] * 10)}`;
@@ -289,6 +309,8 @@ function getActivityAccent(activity: AgentActivity): string {
       return "#22c55e";
     case "Main Game":
       return "#ec4899";
+    case "Karaoke":
+      return "#d946ef";
     case "Jalan":
       return "#94a3b8";
   }
@@ -327,34 +349,52 @@ function createMonitorTexture(active: boolean): THREE.CanvasTexture {
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(120, 132, 16, 4);
     } else {
-      ctx.fillStyle = "#0b1222";
+      // Realistic VS Code-like coding IDE monitor
+      ctx.fillStyle = "#090e1a";
       ctx.fillRect(0, 0, 256, 144);
+      // Titlebar
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, 256, 18);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(8, 6, 32, 6);
-      ctx.fillStyle = "#111c33";
-      ctx.fillRect(0, 18, 48, 126);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(56, 26, 122, 66);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(64, 34, 72, 8);
-      ctx.fillStyle = "#a855f7";
-      ctx.fillRect(64, 48, 96, 6);
-      ctx.fillStyle = "#10b981";
-      ctx.fillRect(64, 60, 56, 6);
-      ctx.fillStyle = "#16223d";
-      ctx.fillRect(184, 26, 64, 66);
+      ctx.fillRect(0, 0, 256, 16);
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(8, 5, 6, 6);
       ctx.fillStyle = "#f59e0b";
-      ctx.fillRect(190, 34, 46, 6);
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(56, 98, 192, 38);
-      ctx.fillStyle = "#06b6d4";
-      ctx.fillRect(62, 104, 84, 10);
-      ctx.fillStyle = "#f97316";
-      ctx.fillRect(150, 104, 72, 10);
+      ctx.fillRect(18, 5, 6, 6);
       ctx.fillStyle = "#22c55e";
-      ctx.fillRect(62, 120, 130, 10);
+      ctx.fillRect(28, 5, 6, 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText("pipeline.ts — Agen AI", 44, 11);
+      // Sidebar file explorer
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 16, 42, 128);
+      [26, 38, 50, 62, 74].forEach((y, idx) => {
+        ctx.fillStyle = idx === 1 ? "#38bdf8" : "#475569";
+        ctx.fillRect(6, y, 28, 5);
+      });
+      // Main syntax-highlighted code lines
+      const codeColors = [
+        ["#c084fc", 30, "#38bdf8", 52],
+        ["#94a3b8", 24, "#22c55e", 68],
+        ["#f59e0b", 36, "#e2e8f0", 54],
+        ["#38bdf8", 42, "#a855f7", 48],
+        ["#22c55e", 28, "#f472b6", 62],
+        ["#e2e8f0", 40, "#38bdf8", 44],
+      ];
+      codeColors.forEach(([c1, w1, c2, w2], row) => {
+        const y = 26 + row * 12;
+        ctx.fillStyle = String(c1);
+        ctx.fillRect(50, y, Number(w1), 6);
+        ctx.fillStyle = String(c2);
+        ctx.fillRect(56 + Number(w1), y, Number(w2), 6);
+      });
+      // Live terminal bar at bottom
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(42, 102, 214, 42);
+      ctx.fillStyle = "#10b981";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText("> npm run pipeline:ok", 50, 118);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(50, 126, 150, 7);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -366,12 +406,11 @@ function createMonitorTexture(active: boolean): THREE.CanvasTexture {
 type TvChannelKind =
   | "game-scores"
   | "ceo-kpi"
-  | "audio-wave"
+  | "karaoke-lyrics"
   | "edit-queue"
   | "motion-board"
   | "research-chart"
-  | "qc-notice"
-  | "pantry-news";
+  | "qc-notice";
 
 function paintTvChannel(
   canvas: HTMLCanvasElement,
@@ -394,14 +433,14 @@ function paintTvChannel(
     ctx.fillText("LIVE GAME & LEADERBOARD", 12, 16);
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 18px monospace";
-    ctx.fillText(`PINGPONG: BAGAS ${10 + (tick % 3)} - 8 GALIH`, 14, 62);
+    ctx.fillText(`PINGPONG: SKOR ${10 + (tick % 3)} - 8`, 14, 62);
     ctx.fillStyle = "#22c55e";
     ctx.fillRect(16, 86, 288, 12);
     ctx.fillStyle = "#a855f7";
     ctx.fillRect(16, 86, 150 + (tick % 4) * 20, 12);
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px sans-serif";
-    ctx.fillText("Turnamen Santai Lantai 3 • Istirahat Aktif", 14, 134);
+    ctx.fillText("Match Bergantian • Penonton Siap Main", 14, 134);
   } else if (kind === "ceo-kpi") {
     ctx.fillStyle = "#fbbf24";
     ctx.fillText("PAPAN EKSEKUTIF • AGEN AI BG DYAN", 12, 16);
@@ -414,13 +453,24 @@ function paintTvChannel(
       ctx.fillStyle = i % 2 === 0 ? "#38bdf8" : "#10b981";
       ctx.fillRect(24 + i * 68, 156 - h, 42, h);
     });
-  } else if (kind === "audio-wave") {
-    ctx.fillStyle = "#34d399";
-    ctx.fillText("ON AIR • STUDIO SUARA LANTAI 3", 12, 16);
-    for (let i = 0; i < 18; i++) {
-      const h = 20 + Math.round(Math.abs(Math.sin(tick * 0.9 + i * 0.6)) * 95);
-      ctx.fillStyle = h > 85 ? "#f59e0b" : "#10b981";
-      ctx.fillRect(14 + i * 16, 155 - h, 10, h);
+  } else if (kind === "karaoke-lyrics") {
+    ctx.fillStyle = "#190b2e";
+    ctx.fillRect(0, 32, 320, 148);
+    ctx.fillStyle = "#f472b6";
+    ctx.fillText("RUANG KARAOKE • LIVE LYRICS", 12, 16);
+    const lyrics = [
+      "~ Menyala abangkuhh, konten FYP ~",
+      "~ Ide kreatif terus mengalir lancar ~",
+      "~ Agen AI Bg Dyan solid selalu ~",
+    ];
+    ctx.fillStyle = "#fde047";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(lyrics[tick % lyrics.length], 14, 68);
+    // Audio spectrum equalizer bars
+    for (let i = 0; i < 16; i++) {
+      const h = 16 + Math.round(Math.abs(Math.sin(tick * 1.1 + i * 0.7)) * 55);
+      ctx.fillStyle = i % 2 === 0 ? "#e879f9" : "#38bdf8";
+      ctx.fillRect(18 + i * 18, 156 - h, 11, h);
     }
   } else if (kind === "edit-queue") {
     ctx.fillStyle = "#fb923c";
@@ -476,30 +526,6 @@ function paintTvChannel(
     ctx.fillText("2. Setujui Naskah -> Produksi", 14, 96);
     ctx.fillStyle = "#34d399";
     ctx.fillText("3. Konfirmasi Upload -> Publisher", 14, 130);
-  }
-  if (kind === "pantry-news") {
-    ctx.fillStyle = "#0a1020";
-    ctx.fillRect(0, 0, 320, 180);
-    ctx.fillStyle = "#16203b";
-    ctx.fillRect(0, 0, 320, 32);
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillText("AGEN AI BG DYAN • LIVE LOUNGE TV", 12, 16);
-    ctx.fillStyle = "#fde047";
-    ctx.font = "bold 15px sans-serif";
-    ctx.fillText(
-      tick % 2 === 0 ? "Trending Tools AI • Retensi 94%" : "Top Tim: Riset & Motion +42%",
-      14,
-      62
-    );
-    ctx.fillStyle = "#1e293b";
-    ctx.fillRect(14, 84, 292, 46);
-    ctx.fillStyle = "#10b981";
-    ctx.fillRect(18, 92, 120 + (tick % 4) * 36, 12);
-    ctx.fillStyle = "#f472b6";
-    ctx.fillRect(18, 110, 90 + ((tick + 2) % 4) * 38, 12);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("Nikmati makan, ngopi & pantau target tim", 14, 156);
   }
 }
 
@@ -958,6 +984,7 @@ interface MotionAnimInput {
   prop: HeldPropKind;
   watchTv: boolean;
   pingPongLive: boolean;
+  coding: boolean;
 }
 
 function HumanAvatar({
@@ -979,6 +1006,7 @@ function HumanAvatar({
   const coffeePropRef = useRef<THREE.Group>(null);
   const foodPropRef = useRef<THREE.Group>(null);
   const paddlePropRef = useRef<THREE.Group>(null);
+  const micPropRef = useRef<THREE.Group>(null);
   const tRef = useRef(0);
 
   const isFemale = agent.gender === "female";
@@ -998,6 +1026,7 @@ function HumanAvatar({
       prop: "none",
       watchTv: false,
       pingPongLive: false,
+      coding: false,
     };
 
     const sit = motion.sitBlend;
@@ -1015,13 +1044,25 @@ function HumanAvatar({
     if (paddlePropRef.current) {
       paddlePropRef.current.visible = showProps && motion.prop === "paddle";
     }
+    if (micPropRef.current) {
+      micPropRef.current.visible = showProps && motion.prop === "mic";
+    }
 
     if (bodyRootRef.current) {
       const walkBob = motion.isWalking
         ? Math.abs(Math.sin(motion.stridePhase)) * 0.03
         : 0;
-      bodyRootRef.current.position.y = THREE.MathUtils.lerp(0.56, 0.45, sit) + walkBob;
+      const danceBounce =
+        !motion.isWalking && (motion.prop === "dance" || motion.prop === "mic")
+          ? Math.abs(Math.sin(t * 4.5)) * 0.045
+          : 0;
+      bodyRootRef.current.position.y =
+        THREE.MathUtils.lerp(0.56, 0.45, sit) + walkBob + danceBounce;
       bodyRootRef.current.position.z = THREE.MathUtils.lerp(0, -0.04, sit);
+      bodyRootRef.current.rotation.z =
+        !motion.isWalking && (motion.prop === "dance" || motion.prop === "mic")
+          ? Math.sin(t * 4.2) * (motion.prop === "dance" ? 0.12 : 0.07)
+          : 0;
     }
 
     if (motion.isWalking) {
@@ -1055,7 +1096,7 @@ function HumanAvatar({
         rightShinRef.current.rotation.x = kneeBend;
       }
 
-      if (agent.status === "WORKING" || agent.activity === "Kerja") {
+      if (agent.status === "WORKING" || motion.coding) {
         if (leftArmRef.current && rightArmRef.current) {
           leftArmRef.current.rotation.x = -0.95 + Math.sin(t * 9) * 0.14;
           rightArmRef.current.rotation.x = -0.95 + Math.cos(t * 9) * 0.14;
@@ -1063,6 +1104,28 @@ function HumanAvatar({
         if (headRef.current) {
           headRef.current.rotation.y = Math.sin(t * 1.8) * 0.08;
           headRef.current.rotation.x = 0.06;
+        }
+      } else if (motion.prop === "mic") {
+        // Singing into handheld mic & swaying head rhythmically!
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -1.28 + Math.sin(t * 3.4) * 0.1;
+        }
+        if (leftArmRef.current) {
+          leftArmRef.current.rotation.x = -0.45 + Math.sin(t * 4.5) * 0.3;
+        }
+        if (headRef.current) {
+          headRef.current.rotation.y = Math.sin(t * 3.1) * 0.24;
+          headRef.current.rotation.x = -0.08 + Math.sin(t * 2.2) * 0.08;
+        }
+      } else if (motion.prop === "dance") {
+        // Real-life dancing (joget): raised rhythmic arms + grooving head!
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -1.35 + Math.sin(t * 5.0) * 0.55;
+          rightArmRef.current.rotation.x = -1.35 + Math.cos(t * 5.0) * 0.55;
+        }
+        if (headRef.current) {
+          headRef.current.rotation.y = Math.sin(t * 4.2) * 0.3;
+          headRef.current.rotation.x = Math.sin(t * 8.4) * 0.08;
         }
       } else if (motion.prop === "tablet") {
         // Looking down at handheld glowing tablet while tapping
@@ -1264,6 +1327,26 @@ function HumanAvatar({
           <mesh position={[0, 0.11, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.08, 0.08, 0.015, 14]} />
             <meshStandardMaterial color="#ef4444" />
+          </mesh>
+        </group>
+        {/* Glowing Karaoke Microphone Prop */}
+        <group
+          ref={micPropRef}
+          position={[-0.08, -0.28, 0.12]}
+          rotation={[-0.35, 0, 0]}
+          visible={false}
+        >
+          <mesh>
+            <cylinderGeometry args={[0.018, 0.014, 0.14, 8]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.6} />
+          </mesh>
+          <mesh position={[0, 0.09, 0]}>
+            <sphereGeometry args={[0.035, 10, 10]} />
+            <meshStandardMaterial
+              color="#e879f9"
+              emissive="#c026d3"
+              emissiveIntensity={0.8}
+            />
           </mesh>
         </group>
       </group>
@@ -1566,11 +1649,14 @@ function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | nu
   if (floor === 3 && pos.x < -1.6) {
     return ROOM_DOORS[1]; // L3 left front / game exit via strategi door
   }
-  if (floor === 3 && pos.x > 1.6) return ROOM_DOORS[2];
-  if (floor === 2 && pos.x < -1.6) return ROOM_DOORS[3];
-  if (floor === 2 && pos.x > 1.6) return ROOM_DOORS[4];
-  if (floor === 1 && pos.x < -1.6) return ROOM_DOORS[5];
-  if (floor === 1 && pos.x > 1.6) return ROOM_DOORS[6];
+  if (floor === 3 && pos.x > 1.6 && pos.z < -2.1) {
+    return ROOM_DOORS[2]; // Ruang Karaoke door (z = -4.2)
+  }
+  if (floor === 3 && pos.x > 1.6) return ROOM_DOORS[3]; // Studio Suara door (z = 0.9)
+  if (floor === 2 && pos.x < -1.6) return ROOM_DOORS[4];
+  if (floor === 2 && pos.x > 1.6) return ROOM_DOORS[5];
+  if (floor === 1 && pos.x < -1.6) return ROOM_DOORS[6];
+  if (floor === 1 && pos.x > 1.6) return ROOM_DOORS[7];
   return null;
 }
 
@@ -1761,7 +1847,8 @@ function OfficeWorldSimulation({
   }, []);
 
   const bubbleTick = Math.floor(secTick / 4);
-  const matchRound = Math.floor(secTick / 28);
+  // 20-second life cycle so employees dynamically rotate across desk work, pingpong, karaoke, coffee, sofas & walking!
+  const lifeRound = Math.floor(secTick / 20);
 
   const baseAssignments = useMemo(() => {
     const occupiedKeys = new Set<string>();
@@ -1782,8 +1869,8 @@ function OfficeWorldSimulation({
     };
 
     const pickUniqueSpareSpot = (floorHint: number, seed: number): BreakSpotDef => {
-      // Fall back to unique unoccupied lounge/corridor standing slot so nobody ever doubles on a chair/sofa
       const backupPools: BreakSpotDef[] = [
+        ...BREAK_SPOTS.Karaoke,
         ...BREAK_SPOTS.Ngobrol,
         ...BREAK_SPOTS.Istirahat,
         ...BREAK_SPOTS.Ngopi,
@@ -1792,7 +1879,7 @@ function OfficeWorldSimulation({
       const hit = claimSpot(backupPools, seed);
       if (hit) return hit;
       const col = seed % 2 === 0 ? -1.2 : 1.2;
-      const zSlot = -3.8 + ((seed % 7) * 1.15);
+      const zSlot = -3.8 + (seed % 7) * 1.15;
       const safeZ = zSlot > 0.5 && zSlot < 2.8 ? 3.2 + (seed % 3) * 0.55 : zSlot;
       const pos: [number, number, number] = [col, FLOOR_Y[floorHint] ?? 0, safeZ];
       occupiedKeys.add(makeSpotKey(floorHint, pos));
@@ -1805,27 +1892,69 @@ function OfficeWorldSimulation({
       };
     };
 
-    // 1. Pre-claim all active desk/fixed non-break spots
+    // Determine dynamic live activity per IDLE employee so nobody stays stuck forever:
+    // - Pingpong continuously keeps 2v2 players rotating with waiting spectators!
+    // - Workspace desks always have coding staff even when IDLE (with lit IDE computers!)
+    // - Others smoothly take turns visiting Karaoke, Coffee Bar, Dining, Sofas, and Walking
+    const effectiveActivityById: Record<string, AgentActivity> = {};
+    const ROUND_SLOTS: AgentActivity[] = [
+      "Main Game", // 0: pingpong / game room
+      "Main Game", // 1: pingpong / spectators
+      "Kerja",     // 2: coding/working at workspace desk!
+      "Kerja",     // 3: coding/working at workspace desk!
+      "Karaoke",   // 4: Ruang Karaoke (sing & dance!)
+      "Karaoke",   // 5: Ruang Karaoke
+      "Ngopi",     // 6: L2 coffee bar storytelling
+      "Makan",     // 7: L2 dining table
+      "Istirahat", // 8: 3-seater sofas
+      "Ngobrol",   // 9: walking & chatting across floors
+    ];
+
+    agents.forEach((agent, idx) => {
+      if (agent.status !== "IDLE") {
+        effectiveActivityById[agent.id] = "Kerja";
+        return;
+      }
+      if (
+        agent.id === "tiktok-publisher" ||
+        agent.id === "ceo-orchestrator" ||
+        agent.id === "lobby-admin"
+      ) {
+        effectiveActivityById[agent.id] = agent.activity;
+        return;
+      }
+      const workSpot = WORK_SPOTS[agent.id];
+      const baseIndex = (idx * 3 + lifeRound) % ROUND_SLOTS.length;
+      let nextAct = ROUND_SLOTS[baseIndex];
+      // Operational lounge staff without desk should stay in lounge/game/karaoke/walk cycle
+      if (workSpot && workSpot.pose !== "desk" && nextAct === "Kerja") {
+        nextAct = idx % 2 === 0 ? "Karaoke" : "Ngobrol";
+      }
+      effectiveActivityById[agent.id] = nextAct;
+    });
+
+    // 1. Pre-claim all active desk/fixed spots (including IDLE employees currently sitting at workspace desks coding!)
     for (const agent of agents) {
       const workSpot = WORK_SPOTS[agent.id];
       if (!workSpot) continue;
-      const isWorkingAtDesk =
+      const effAct = effectiveActivityById[agent.id] ?? agent.activity;
+      const atDesk =
         workSpot.pose === "desk" &&
-        (agent.status !== "IDLE" || agent.activity === "Kerja");
-      const isFixedNonGame =
+        (agent.status !== "IDLE" || effAct === "Kerja");
+      const isFixed =
         agent.id === "tiktok-publisher" ||
         agent.id === "ceo-orchestrator" ||
         agent.id === "lobby-admin";
-      if (isWorkingAtDesk || isFixedNonGame) {
+      if (atDesk || isFixed) {
         occupiedKeys.add(makeSpotKey(agent.floor, workSpot.position));
       }
     }
 
-    // 2. Partition IDLE "Main Game" candidates into active Pingpong (strictly 2 or 4 = 2v2, NEVER 1!) vs Spectators
+    // 2. Partition "Main Game" candidates into active Pingpong (2v2 or 1v1, NEVER 1 alone!) vs Spectators
     const gameCandidates = agents.filter(
       (a) =>
         a.status === "IDLE" &&
-        a.activity === "Main Game" &&
+        effectiveActivityById[a.id] === "Main Game" &&
         a.id !== "tiktok-publisher" &&
         a.id !== "ceo-orchestrator" &&
         a.id !== "lobby-admin"
@@ -1837,7 +1966,6 @@ function OfficeWorldSimulation({
     > = {};
 
     if (gameCandidates.length === 1) {
-      // Never let 1 person play pingpong alone -> wait on Gaming Sofa / spectator spot for an opponent
       const solo = gameCandidates[0];
       const waitSpot =
         claimSpot(GAME_SPECTATOR_SLOTS, 6) ?? pickUniqueSpareSpot(3, 1);
@@ -1848,7 +1976,7 @@ function OfficeWorldSimulation({
       const activeCount = activeSlots.length;
       const offset =
         gameCandidates.length > activeCount
-          ? (matchRound * 2) % gameCandidates.length
+          ? (lifeRound * 2) % gameCandidates.length
           : 0;
 
       const rotated = gameCandidates.map(
@@ -1871,6 +1999,7 @@ function OfficeWorldSimulation({
 
     // 3. Assign every remaining employee strictly to an unoccupied spot (zero overlap!)
     return agents.map((agent, agentIdx) => {
+      const effAct = effectiveActivityById[agent.id] ?? agent.activity;
       const workSpot = WORK_SPOTS[agent.id] ?? {
         position: [0, 0, 0] as [number, number, number],
         rotationY: 0,
@@ -1883,6 +2012,7 @@ function OfficeWorldSimulation({
       if (gameAssigned) {
         return {
           agent,
+          effectiveActivity: effAct,
           workSpot,
           homePos: gameAssigned.spot.position,
           homeFloor: gameAssigned.spot.floor,
@@ -1899,16 +2029,17 @@ function OfficeWorldSimulation({
         agent.id !== "tiktok-publisher" &&
         agent.id !== "ceo-orchestrator" &&
         agent.id !== "lobby-admin" &&
-        agent.activity !== "Kerja" &&
-        BREAK_SPOTS[agent.activity].length > 0 &&
+        effAct !== "Kerja" &&
+        BREAK_SPOTS[effAct].length > 0 &&
         workSpot.pose === "desk";
 
       if (useBreakArea) {
         const chosen =
-          claimSpot(BREAK_SPOTS[agent.activity], agentIdx) ??
-          pickUniqueSpareSpot(agent.floor, agentIdx);
+          claimSpot(BREAK_SPOTS[effAct], agentIdx + lifeRound) ??
+          pickUniqueSpareSpot(agent.floor, agentIdx + lifeRound);
         return {
           agent,
+          effectiveActivity: effAct,
           workSpot,
           homePos: chosen.position,
           homeFloor: chosen.floor,
@@ -1922,6 +2053,7 @@ function OfficeWorldSimulation({
 
       return {
         agent,
+        effectiveActivity: effAct,
         workSpot,
         homePos: workSpot.position,
         homeFloor: agent.floor,
@@ -1932,7 +2064,7 @@ function OfficeWorldSimulation({
         gameRole: undefined,
       };
     });
-  }, [agents, matchRound]);
+  }, [agents, lifeRound]);
 
   function scheduleMove(
     roam: RoamState,
@@ -2009,7 +2141,7 @@ function OfficeWorldSimulation({
         };
       } else {
         const isWorking =
-          item.agent.status !== "IDLE" || item.agent.activity === "Kerja";
+          item.agent.status !== "IDLE" || item.effectiveActivity === "Kerja";
         const targetPos = isWorking ? item.workSpot.position : item.homePos;
         const targetFloor = isWorking ? item.agent.floor : item.homeFloor;
         const targetRotY = isWorking ? item.workSpot.rotationY : item.homeRotY;
@@ -2407,6 +2539,8 @@ function OfficeWorldSimulation({
         prop: roam.phase === "AT_SPOT" ? roam.finalProp : "none",
         watchTv: roam.phase === "AT_SPOT" ? roam.finalWatchTv : false,
         pingPongLive: isPingPongLiveNow,
+        coding:
+          item.agent.status !== "IDLE" || item.effectiveActivity === "Kerja",
       } satisfies MotionAnimInput;
       grp.position.copy(roam.pos);
       grp.rotation.y = roam.rotY;
@@ -2441,15 +2575,16 @@ function OfficeWorldSimulation({
   function computeSpeechAndThought(
     agent: AgentRecord,
     idx: number,
+    effectiveActivity: AgentActivity,
     gameRole?: "player" | "spectator" | "waiting-opponent"
   ): { speechText?: string; thoughtText?: string } {
     if (agent.status === "WAITING_APPROVAL") {
       return { speechText: "Mohon ACC Bos Dyan!" };
     }
 
-    // Active conversation / storytelling / gaming banter -> persistent white speech box
+    // Active conversation / storytelling / gaming banter / karaoke -> persistent white speech box
     if (agent.status === "IDLE") {
-      if (agent.activity === "Ngobrol") {
+      if (effectiveActivity === "Ngobrol") {
         if (latestMemo && (idx + bubbleTick) % 3 === 0) {
           return { speechText: `${latestMemo.message.slice(0, 26)}..` };
         }
@@ -2458,7 +2593,13 @@ function OfficeWorldSimulation({
             SMALL_TALK_LINES[(idx + bubbleTick) % SMALL_TALK_LINES.length],
         };
       }
-      if (agent.activity === "Ngopi") {
+      if (effectiveActivity === "Karaoke") {
+        return {
+          speechText:
+            KARAOKE_LINES[(idx + bubbleTick) % KARAOKE_LINES.length],
+        };
+      }
+      if (effectiveActivity === "Ngopi") {
         return {
           speechText:
             COFFEE_STORY_LINES[
@@ -2466,7 +2607,7 @@ function OfficeWorldSimulation({
             ],
         };
       }
-      if (agent.activity === "Main Game") {
+      if (effectiveActivity === "Main Game") {
         if (gameRole === "waiting-opponent") {
           return { speechText: "Nunggu lawan main pingpong nih!" };
         }
@@ -2487,7 +2628,7 @@ function OfficeWorldSimulation({
             ],
         };
       }
-      if (agent.activity === "Makan") {
+      if (effectiveActivity === "Makan") {
         return {
           speechText:
             DINING_TV_CHAT_LINES[
@@ -2497,25 +2638,27 @@ function OfficeWorldSimulation({
       }
     }
 
-    // Silent thoughts (working, resting, walking): show for 5 seconds, then disappear!
+    // Silent thoughts (working/coding, resting, walking): show for 5 seconds, then disappear!
     const cycleSec = (secTick + idx * 5) % 18;
     if (cycleSec >= 5) {
       return {};
     }
 
-    if (agent.status === "WORKING" || agent.activity === "Kerja") {
+    if (agent.status === "WORKING" || effectiveActivity === "Kerja") {
       const snippet =
-        agent.currentTask.length > 26
-          ? `${agent.currentTask.slice(0, 24)}..`
-          : agent.currentTask;
+        agent.status !== "IDLE" && agent.currentTask.length > 0
+          ? agent.currentTask.length > 26
+            ? `${agent.currentTask.slice(0, 24)}..`
+            : agent.currentTask
+          : "Sedang ngoding di PC...";
       return { thoughtText: snippet };
     }
-    if (agent.activity === "Istirahat") {
+    if (effectiveActivity === "Istirahat") {
       return {
         thoughtText: idx % 2 === 0 ? "zzz..." : "Cek ide di tablet...",
       };
     }
-    if (agent.activity === "Jalan") {
+    if (effectiveActivity === "Jalan") {
       return { thoughtText: "Lagi cari inspirasi..." };
     }
     return {};
@@ -2684,22 +2827,25 @@ function OfficeWorldSimulation({
 
       {/* Workstations + 31 Employees */}
       {baseAssignments.map((item, idx) => {
-        const { agent, workSpot } = item;
+        const { agent, workSpot, effectiveActivity } = item;
         const isPublisher = agent.id === "tiktok-publisher";
         const isLocked = isPublisher && agent.role.toLowerCase().includes("terkunci");
         const statusColor = getStatusColor(agent.status, isLocked);
-        const activityColor = getActivityAccent(agent.activity);
+        const activityColor = getActivityAccent(effectiveActivity);
         const isSelected = selectedAgentId === agent.id;
         const isHighlighted =
-          highlightedActivity !== "ALL" && agent.activity === highlightedActivity;
+          highlightedActivity !== "ALL" &&
+          (effectiveActivity === highlightedActivity ||
+            agent.activity === highlightedActivity);
 
         const isWorkingAtDesk =
           workSpot.pose === "desk" &&
-          (agent.status === "WORKING" || agent.activity === "Kerja");
+          (agent.status === "WORKING" || effectiveActivity === "Kerja");
 
         const { speechText, thoughtText } = computeSpeechAndThought(
           agent,
           idx,
+          effectiveActivity,
           item.gameRole
         );
 
@@ -2748,7 +2894,7 @@ function OfficeWorldSimulation({
 
               <TextPillBillboard
                 text={agent.name}
-                subtext={`${agent.activity}${isLocked ? " • LOCKED" : agent.status !== "IDLE" ? ` • ${agent.status}` : ""}`}
+                subtext={`${effectiveActivity}${isLocked ? " • LOCKED" : agent.status !== "IDLE" ? ` • ${agent.status}` : ""}`}
                 speechText={speechText}
                 thoughtText={thoughtText}
                 position={[0, isPublisher ? 2.25 : 1.85, 0]}
@@ -2910,7 +3056,7 @@ function OfficeBuilding3D({
         label="LANTAI 3"
         accent="#a855f7"
         leftDoorZs={[-2.2, 1.5]}
-        rightDoorZs={[-1.0]}
+        rightDoorZs={[-4.2, 0.9]}
         onSelectFloor={() => onSelectPreset("floor3")}
       />
       {/* Ruang Game (clickable) */}
@@ -2945,10 +3091,81 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("Ruang Game")}
       />
 
-      {/* Wall TVs on Lantai 3 */}
+      {/* Wall TVs on Lantai 3 (STRICTLY mounted on white back wall z=-6.56!) */}
       <WallTvDisplay position={[-6.5, 8.1, -6.56]} kind="game-scores" tick={tvTick} />
       <WallTvDisplay position={[-3.25, 8.1, -6.56]} kind="ceo-kpi" tick={tvTick} />
-      <WallTvDisplay position={[4.95, 8.1, -6.56]} kind="audio-wave" tick={tvTick} />
+      <WallTvDisplay position={[4.95, 8.05, -6.56]} kind="karaoke-lyrics" tick={tvTick} />
+
+      {/* RUANG KARAOKE (Back-Right Lantai 3, z in [-6.6, -2.1], TV on white wall + Speakers + Sofa + Mic Stand!) */}
+      <mesh
+        position={[4.95, 6.41, -4.35]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectRoom("Ruang Karaoke");
+        }}
+      >
+        <planeGeometry args={[6.5, 4.4]} />
+        <meshStandardMaterial color="#1a1033" roughness={0.6} />
+      </mesh>
+      <mesh
+        position={[4.95, 6.42, -4.9]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectRoom("Ruang Karaoke");
+        }}
+      >
+        <planeGeometry args={[3.6, 2.0]} />
+        <meshStandardMaterial color="#7c3aed" emissive="#5b21b6" emissiveIntensity={0.25} />
+      </mesh>
+      {/* Glass Divider between Ruang Karaoke and Studio Suara */}
+      <mesh position={[4.95, 7.75, -2.1]}>
+        <boxGeometry args={[6.6, 2.7, 0.06]} />
+        <meshPhysicalMaterial color="#bae6fd" transparent opacity={0.24} />
+      </mesh>
+      {/* Two Tall Party Speakers flanking the Karaoke TV */}
+      {[3.15, 6.75].map((sx, idx) => (
+        <group key={idx} position={[sx, 7.05, -6.15]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.55, 1.3, 0.45]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.28, 0.23]}>
+            <cylinderGeometry args={[0.16, 0.16, 0.03, 14]} />
+            <meshStandardMaterial color="#d946ef" emissive="#c026d3" emissiveIntensity={0.7} />
+          </mesh>
+          <mesh position={[0, -0.22, 0.23]}>
+            <cylinderGeometry args={[0.2, 0.2, 0.03, 14]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.7} />
+          </mesh>
+        </group>
+      ))}
+      {/* Stage Mic Stand */}
+      <group position={[4.4, 6.4, -5.28]}>
+        <mesh position={[0, 0.03, 0]}>
+          <cylinderGeometry args={[0.18, 0.2, 0.05, 12]} />
+          <meshStandardMaterial color="#334155" />
+        </mesh>
+        <mesh position={[0, 0.56, 0]}>
+          <cylinderGeometry args={[0.02, 0.02, 1.05, 8]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.7} />
+        </mesh>
+        <mesh position={[0, 1.1, 0]}>
+          <sphereGeometry args={[0.045, 10, 10]} />
+          <meshStandardMaterial color="#f472b6" emissive="#db2777" emissiveIntensity={0.8} />
+        </mesh>
+      </group>
+      {/* 3-Seater Karaoke Sofa facing Karaoke TV on white wall */}
+      <PlushSofa position={[4.95, 6.4, -3.25]} rotationY={Math.PI} color="#6b21a8" width={2.65} />
+      <TextPillBillboard
+        text="Ruang Karaoke"
+        position={[4.95, 9.0, -4.3]}
+        scale={[1.85, 0.4]}
+        borderColor="#d946ef"
+        bgColor="rgba(15, 23, 42, 0.96)"
+        onClick={() => onSelectRoom("Ruang Karaoke")}
+      />
 
       {/* RUANG CEO PRIVASI (clickable) */}
       <mesh
@@ -2987,39 +3204,38 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("Ruang CEO (Privasi)")}
       />
 
-      {/* L3 Studio Suara */}
+      {/* L3 Studio Suara (Front-Right Lantai 3, z in [-2.1, 3.7]) */}
       <mesh
-        position={[4.95, 6.41, -1.2]}
+        position={[4.95, 6.41, 0.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Studio Suara");
         }}
       >
-        <planeGeometry args={[6.5, 9.6]} />
+        <planeGeometry args={[6.5, 5.7]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.7} />
       </mesh>
       <mesh
-        position={[4.2, 6.42, -1.2]}
+        position={[4.2, 6.42, 0.8]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectRoom("Studio Suara");
         }}
       >
-        <planeGeometry args={[2.5, 7.4]} />
+        <planeGeometry args={[2.5, 4.6]} />
         <meshStandardMaterial color="#10b981" roughness={0.7} />
       </mesh>
       <TextPillBillboard
         text="Studio Suara"
-        position={[4.95, 9.0, -0.5]}
+        position={[4.95, 9.0, 0.9]}
         scale={[1.8, 0.4]}
         borderColor="#10b981"
         onClick={() => onSelectRoom("Studio Suara")}
       />
-      {/* L3 Front-Right 3-Seater Waiting Sofa at [4.65, 6.4, 5.1] + Lounge TV Display */}
+      {/* L3 Front-Right 3-Seater Waiting Sofa at [4.65, 6.4, 5.1] (NO TV on glass!) */}
       <PlushSofa position={[4.65, 6.4, 5.1]} rotationY={Math.PI} color="#334155" width={2.65} />
-      <WallTvDisplay position={[4.65, 7.95, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* LANTAI 2 (y = 3.2) */}
       <FloorDeck
@@ -3122,9 +3338,6 @@ function OfficeBuilding3D({
         borderColor="#d97706"
         onClick={() => onSelectRoom("Pantry & Istirahat")}
       />
-      {/* L2 Dining & Coffee Lounge TV Displays facing viewers */}
-      <WallTvDisplay position={[4.6, 4.85, 3.74]} kind="pantry-news" tick={tvTick} />
-      <WallTvDisplay position={[-4.0, 4.85, 3.74]} kind="ceo-kpi" tick={tvTick} />
 
       {/* LANTAI 1 (y = 0.0) */}
       <FloorDeck
@@ -3198,9 +3411,8 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("SEO, Naskah & QC")}
       />
 
-      {/* L1 Front-Right 3-Seater Waiting Sofa at [4.65, 0, 5.1] + Lounge TV Display */}
+      {/* L1 Front-Right 3-Seater Waiting Sofa at [4.65, 0, 5.1] (NO TV on glass!) */}
       <PlushSofa position={[4.65, 0, 5.1]} rotationY={Math.PI} color="#334155" width={2.65} />
-      <WallTvDisplay position={[4.65, 1.55, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* L1 Lobby Reception Desk */}
       <RoundedBox
