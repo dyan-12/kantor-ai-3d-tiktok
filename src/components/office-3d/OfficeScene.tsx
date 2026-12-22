@@ -38,12 +38,17 @@ interface OfficeSceneProps {
   focusTarget: CameraFocusTarget;
   onSelectAgent: (agent: AgentRecord) => void;
   onSelectRoom: (roomId: RoomId) => void;
+  onSelectPreset: (preset: CameraPreset) => void;
 }
+
+type HeldPropKind = "none" | "tablet" | "coffee" | "food" | "paddle";
 
 interface WorkSpot {
   position: [number, number, number];
   rotationY: number;
   pose: "desk" | "standing" | "lounge";
+  prop?: HeldPropKind;
+  watchTv?: boolean;
 }
 
 interface RoomDoorDef {
@@ -123,67 +128,100 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "tiktok-publisher": { position: [6.3, 0, 3.1], rotationY: -Math.PI / 2, pose: "desk" },
 
   // Operasional, Game, Pantry & Lounge — ALL lounge spots align 1:1 with actual 3D seats!
-  "game-break-1": { position: [-7.4, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing" },
-  "game-break-2": { position: [-5.5, 6.4, -2.1], rotationY: -Math.PI / 2, pose: "standing" },
-  "lounge-coffee-1": { position: [-3.4, 3.2, 5.0], rotationY: 0, pose: "lounge" },
-  "pantry-eat-1": { position: [3.9, 3.2, 4.55], rotationY: 0, pose: "lounge" },
-  "rest-break-1": { position: [5.1, 0, 5.1], rotationY: Math.PI, pose: "lounge" },
-  "lobby-admin": { position: [-5.2, 0, 5.4], rotationY: 0, pose: "standing" },
+  "game-break-1": { position: [-7.35, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  "game-break-2": { position: [-5.45, 6.4, -2.1], rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+  "lounge-coffee-1": { position: [-3.4, 3.2, 5.0], rotationY: 0.35, pose: "lounge", prop: "coffee" },
+  "pantry-eat-1": { position: [3.9, 3.2, 5.85], rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true },
+  "rest-break-1": { position: [5.1, 0, 5.1], rotationY: Math.PI, pose: "lounge", prop: "tablet", watchTv: true },
+  "lobby-admin": { position: [-5.2, 0, 5.4], rotationY: 0, pose: "standing", prop: "tablet" },
 };
 
-// Every single "lounge" sitting spot here matches an exact 3D stool, dining chair, or sofa!
+// Every single "lounge" sitting spot matches an exact 3D stool, dining chair, or sofa!
 const BREAK_SPOTS: Record<
   AgentActivity,
-  Array<{ position: [number, number, number]; floor: number; rotationY: number; pose: "standing" | "lounge" }>
+  Array<{
+    position: [number, number, number];
+    floor: number;
+    rotationY: number;
+    pose: "standing" | "lounge";
+    prop?: HeldPropKind;
+    watchTv?: boolean;
+  }>
 > = {
   "Main Game": [
-    { position: [-7.4, 6.4, -2.1], floor: 3, rotationY: Math.PI / 2, pose: "standing" },
-    { position: [-5.5, 6.4, -2.1], floor: 3, rotationY: -Math.PI / 2, pose: "standing" },
-    { position: [-7.4, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing" },
-    { position: [-6.6, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing" },
-    { position: [-6.8, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge" }, // Seated on L3 Gaming Sofa
+    { position: [-7.35, 6.4, -2.1], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+    { position: [-5.45, 6.4, -2.1], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+    { position: [-7.4, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-6.6, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-6.8, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // Seated on L3 Gaming Sofa checking tablet
   ],
   Ngopi: [
-    { position: [-3.4, 3.2, 5.0], floor: 2, rotationY: 0, pose: "lounge" }, // Stool 1 at L2 Coffee Bar
-    { position: [-4.6, 3.2, 5.0], floor: 2, rotationY: 0, pose: "lounge" }, // Stool 2 at L2 Coffee Bar
-    { position: [-2.6, 0, 4.7], floor: 1, rotationY: 0.4, pose: "standing" }, // Standing by L1 Dispenser
-    { position: [-2.6, 3.2, 4.7], floor: 2, rotationY: -0.4, pose: "standing" }, // Standing by L2 Dispenser
+    { position: [-3.4, 3.2, 5.0], floor: 2, rotationY: 0.4, pose: "lounge", prop: "coffee" }, // Stool 1 facing buddy
+    { position: [-4.6, 3.2, 5.0], floor: 2, rotationY: -0.4, pose: "lounge", prop: "coffee" }, // Stool 2 facing buddy
+    { position: [-3.95, 3.2, 4.3], floor: 2, rotationY: 0, pose: "standing", prop: "coffee" }, // Standing coffee storyteller
+    { position: [5.1, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "coffee", watchTv: true }, // Drinking coffee while watching L1 TV
+    { position: [5.1, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "coffee", watchTv: true }, // Drinking coffee while watching L3 TV
   ],
   Makan: [
-    { position: [3.9, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge" }, // Dining Chair 1
-    { position: [5.3, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge" }, // Dining Chair 2
-    { position: [3.9, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge" }, // Dining Chair 3
-    { position: [5.3, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge" }, // Dining Chair 4
+    { position: [3.9, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Eating + watching L2 Pantry TV
+    { position: [5.3, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Eating + watching L2 Pantry TV
+    { position: [3.9, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 3
+    { position: [5.3, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 4
   ],
   Istirahat: [
-    { position: [3.9, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge" }, // L1 Sofa Left Seat
-    { position: [5.1, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge" }, // L1 Sofa Right Seat
-    { position: [3.9, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge" }, // L3 Sofa Left Seat
-    { position: [5.1, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge" }, // L3 Sofa Right Seat
+    { position: [3.9, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L1 Sofa Left with Tablet
+    { position: [5.1, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L1 Sofa Right watching TV
+    { position: [3.9, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L3 Sofa Left with Tablet
+    { position: [5.1, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L3 Sofa Right watching TV
   ],
   Ngobrol: [
-    { position: [-1.1, 0, 3.9], floor: 1, rotationY: Math.PI / 2, pose: "standing" },
-    { position: [1.1, 0, 3.9], floor: 1, rotationY: -Math.PI / 2, pose: "standing" },
-    { position: [-1.1, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing" },
-    { position: [1.1, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing" },
+    { position: [-1.1, 0, 3.9], floor: 1, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.1, 0, 3.9], floor: 1, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
+    { position: [-1.1, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.1, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing", prop: "coffee" },
   ],
   Jalan: [
-    { position: [-1.12, 0, -2.2], floor: 1, rotationY: 0, pose: "standing" },
-    { position: [1.12, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing" },
-    { position: [-1.12, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing" },
+    { position: [-1.12, 0, -2.2], floor: 1, rotationY: 0, pose: "standing", prop: "none" },
+    { position: [1.12, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-1.12, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing", prop: "tablet" },
   ],
   Kerja: [],
 };
 
 const SMALL_TALK_LINES = [
-  "Kopi dulu yuk?",
-  "Video AI 45s mantap!",
-  "Lagi nunggu Bos Dyan",
-  "Ada ide hook baru?",
-  "Gas ke Ruang Game?",
-  "Skor pingpong 11-8!",
-  "Cek naskah yuk",
-  "Siap eksekusi nih!",
+  "Ada ide hook baru nih?",
+  "Yuk cek naskah di tablet",
+  "Lagi nunggu arahan Bos Dyan",
+  "Video tools AI 45s mantap!",
+  "Tim kita kompak banget hari ini",
+  "Siap eksekusi revisi berikutnya!",
+];
+
+const COFFEE_STORY_LINES = [
+  "Dulu edit 4 jam eh revisi total!",
+  "Tugas riset AI hari ini seru banget",
+  "Jujur seneng lihat tim kompak gini",
+  "Pengalaman bikin hook 3s paling ngaruh!",
+  "Agak deg-degan nunggu QC Bos Dyan",
+  "Ngopi dulu biar ide naskah ngalir",
+  "Kemarin views tembus 120rb rasanya lega!",
+  "Habis kopi ini gaskeun render 9:16!",
+];
+
+const GAMING_BANTER_LINES = [
+  "Permainan yang bagus bro! Smash terus!",
+  "Haha nyaris kena net tuh, lanjut!",
+  "Wih refleks lu cepet banget hari ini!",
+  "10-9 match point! Fokus bos!",
+  "Seru banget rally pingpong ini!",
+  "Kalah traktir es kopi di Lantai 2 ya!",
+];
+
+const DINING_TV_CHAT_LINES = [
+  "Lihat TV tuh, performa tim naik +42%!",
+  "Nonton update di TV sambil makan enak",
+  "Grafik FYP di layar makin tinggi nih!",
+  "Isi energi dulu buat produksi video",
 ];
 
 function getStatusColor(status: AgentStatus, isLockedPublisher: boolean): string {
@@ -295,7 +333,8 @@ type TvChannelKind =
   | "edit-queue"
   | "motion-board"
   | "research-chart"
-  | "qc-notice";
+  | "qc-notice"
+  | "pantry-news";
 
 function paintTvChannel(
   canvas: HTMLCanvasElement,
@@ -401,6 +440,30 @@ function paintTvChannel(
     ctx.fillStyle = "#34d399";
     ctx.fillText("3. Konfirmasi Upload -> Publisher", 14, 130);
   }
+  if (kind === "pantry-news") {
+    ctx.fillStyle = "#0a1020";
+    ctx.fillRect(0, 0, 320, 180);
+    ctx.fillStyle = "#16203b";
+    ctx.fillRect(0, 0, 320, 32);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText("AGEN AI BG DYAN • LIVE LOUNGE TV", 12, 16);
+    ctx.fillStyle = "#fde047";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(
+      tick % 2 === 0 ? "Trending Tools AI • Retensi 94%" : "Top Tim: Riset & Motion +42%",
+      14,
+      62
+    );
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(14, 84, 292, 46);
+    ctx.fillStyle = "#10b981";
+    ctx.fillRect(18, 92, 120 + (tick % 4) * 36, 12);
+    ctx.fillStyle = "#f472b6";
+    ctx.fillRect(18, 110, 90 + ((tick + 2) % 4) * 38, 12);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Nikmati makan, ngopi & pantau target tim", 14, 156);
+  }
 }
 
 function WallTvDisplay({
@@ -452,7 +515,8 @@ function WallTvDisplay({
 function TextPillBillboard({
   text,
   subtext,
-  bubbleText,
+  speechText,
+  thoughtText,
   position,
   scale = [1.65, 0.44],
   borderColor = "#334155",
@@ -462,7 +526,8 @@ function TextPillBillboard({
 }: {
   text: string;
   subtext?: string;
-  bubbleText?: string;
+  speechText?: string;
+  thoughtText?: string;
   position: [number, number, number];
   scale?: [number, number];
   borderColor?: string;
@@ -470,8 +535,9 @@ function TextPillBillboard({
   dotColor?: string;
   onClick?: () => void;
 }) {
-  const heightPx = bubbleText ? 182 : subtext ? 124 : 84;
-  const scaleY = bubbleText ? scale[1] * 1.55 : scale[1];
+  const hasBubble = Boolean(speechText || thoughtText);
+  const heightPx = hasBubble ? 182 : subtext ? 124 : 84;
+  const scaleY = hasBubble ? scale[1] * 1.55 : scale[1];
 
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -482,9 +548,10 @@ function TextPillBillboard({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       let yOffset = 0;
-      if (bubbleText) {
-        drawRoundedRect(ctx, 26, 4, canvas.width - 52, 58, 20);
-        ctx.fillStyle = "rgba(248, 250, 252, 0.96)";
+      if (speechText) {
+        // White speech box ONLY for actual conversation/talk
+        drawRoundedRect(ctx, 20, 4, canvas.width - 40, 58, 20);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.97)";
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#38bdf8";
@@ -493,8 +560,23 @@ function TextPillBillboard({
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#0f172a";
-        ctx.font = "700 23px system-ui, -apple-system, sans-serif";
-        ctx.fillText(bubbleText, canvas.width / 2, 33, canvas.width - 80);
+        ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+        ctx.fillText(speechText, canvas.width / 2, 33, canvas.width - 68);
+        yOffset = 68;
+      } else if (thoughtText) {
+        // Temporary thought pill (vanishes after 5s) — dark translucent cloud pill, NOT white box
+        drawRoundedRect(ctx, 42, 6, canvas.width - 84, 52, 22);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#64748b";
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "italic 600 20px system-ui, -apple-system, sans-serif";
+        ctx.fillText(`(${thoughtText})`, canvas.width / 2, 32, canvas.width - 108);
         yOffset = 68;
       }
 
@@ -534,7 +616,7 @@ function TextPillBillboard({
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
-  }, [text, subtext, bubbleText, borderColor, bgColor, dotColor, heightPx]);
+  }, [text, subtext, speechText, thoughtText, borderColor, bgColor, dotColor, heightPx]);
 
   useEffect(() => {
     return () => texture.dispose();
@@ -592,17 +674,17 @@ function CameraRig({
     if (focusTarget.kind === "preset") {
       const preset = focusTarget.preset;
       if (preset === "overview") {
-        targetPos.current.set(0, 14.2 * distScale, 20.5 * distScale);
+        targetPos.current.set(0, 14.4 * distScale, 21.0 * distScale);
         lookAtPos.current.set(0, 3.6, 0.2);
       } else if (preset === "floor3") {
-        targetPos.current.set(0, 11.4 * distScale, 13.5 * distScale);
-        lookAtPos.current.set(0, 7.0, 0);
+        targetPos.current.set(0, 11.6 * distScale, 14.4 * distScale);
+        lookAtPos.current.set(0, 7.2, 0.1);
       } else if (preset === "floor2") {
-        targetPos.current.set(0, 8.0 * distScale, 13.8 * distScale);
-        lookAtPos.current.set(0, 3.8, 0);
+        targetPos.current.set(0, 8.4 * distScale, 14.4 * distScale);
+        lookAtPos.current.set(0, 4.0, 0.1);
       } else if (preset === "floor1") {
-        targetPos.current.set(0, 5.2 * distScale, 13.8 * distScale);
-        lookAtPos.current.set(0, 0.8, 0);
+        targetPos.current.set(0, 5.2 * distScale, 14.4 * distScale);
+        lookAtPos.current.set(0, 0.9, 0.1);
       } else if (preset === "qc") {
         targetPos.current.set(5.4, 3.8, 8.2);
         lookAtPos.current.set(4.6, 0.8, 1.6);
@@ -833,6 +915,8 @@ interface MotionAnimInput {
   sitBlend: number;
   isWalking: boolean;
   stridePhase: number;
+  prop: HeldPropKind;
+  watchTv: boolean;
 }
 
 function HumanAvatar({
@@ -850,6 +934,10 @@ function HumanAvatar({
   const leftShinRef = useRef<THREE.Group>(null);
   const rightShinRef = useRef<THREE.Group>(null);
   const bodyRootRef = useRef<THREE.Group>(null);
+  const tabletPropRef = useRef<THREE.Group>(null);
+  const coffeePropRef = useRef<THREE.Group>(null);
+  const foodPropRef = useRef<THREE.Group>(null);
+  const paddlePropRef = useRef<THREE.Group>(null);
   const tRef = useRef(0);
 
   const isFemale = agent.gender === "female";
@@ -866,9 +954,25 @@ function HumanAvatar({
       sitBlend: 1,
       isWalking: false,
       stridePhase: 0,
+      prop: "none",
+      watchTv: false,
     };
 
     const sit = motion.sitBlend;
+    const showProps = !motion.isWalking && motion.sitBlend !== undefined;
+
+    if (tabletPropRef.current) {
+      tabletPropRef.current.visible = showProps && motion.prop === "tablet";
+    }
+    if (coffeePropRef.current) {
+      coffeePropRef.current.visible = showProps && motion.prop === "coffee";
+    }
+    if (foodPropRef.current) {
+      foodPropRef.current.visible = showProps && motion.prop === "food";
+    }
+    if (paddlePropRef.current) {
+      paddlePropRef.current.visible = showProps && motion.prop === "paddle";
+    }
 
     if (bodyRootRef.current) {
       const walkBob = motion.isWalking
@@ -918,19 +1022,56 @@ function HumanAvatar({
           headRef.current.rotation.y = Math.sin(t * 1.8) * 0.08;
           headRef.current.rotation.x = 0.06;
         }
+      } else if (motion.prop === "tablet") {
+        // Looking down at handheld glowing tablet while tapping
+        if (leftArmRef.current && rightArmRef.current) {
+          leftArmRef.current.rotation.x = -0.82;
+          rightArmRef.current.rotation.x = -0.92 + Math.sin(t * 4.2) * 0.08;
+        }
+        if (headRef.current) {
+          headRef.current.rotation.x = 0.28 + Math.sin(t * 1.5) * 0.03;
+          headRef.current.rotation.y = Math.sin(t * 1.2) * 0.08;
+        }
+      } else if (motion.prop === "paddle" || agent.activity === "Main Game") {
+        // Swinging pingpong paddle cleanly during rally
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.88 + Math.sin(t * 5.2) * 0.42;
+        }
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.35;
+        if (headRef.current) {
+          headRef.current.rotation.y = Math.sin(t * 2.6) * 0.18;
+          headRef.current.rotation.x = 0.08;
+        }
+      } else if (motion.prop === "coffee" || agent.activity === "Ngopi") {
+        // Sipping coffee & turning to converse with friends (or watch TV)
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.78 + Math.sin(t * 1.7) * 0.24;
+        }
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.32;
+        if (headRef.current) {
+          headRef.current.rotation.x = motion.watchTv ? -0.14 : 0;
+          headRef.current.rotation.y = Math.sin(t * 1.9) * 0.22;
+        }
+      } else if (motion.prop === "food" || agent.activity === "Makan") {
+        // Holding tray/meal while eating & looking up at the TV Display
+        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.76;
+        if (rightArmRef.current) {
+          rightArmRef.current.rotation.x = -0.82 + Math.sin(t * 2.2) * 0.25;
+        }
+        if (headRef.current) {
+          headRef.current.rotation.x = motion.watchTv ? -0.18 : 0.08;
+          headRef.current.rotation.y = Math.sin(t * 1.4) * 0.16;
+        }
       } else if (agent.activity === "Istirahat") {
         if (headRef.current) {
-          headRef.current.rotation.x = 0.25 + Math.sin(t * 1.0) * 0.08;
+          headRef.current.rotation.x = motion.watchTv
+            ? -0.14 + Math.sin(t * 0.8) * 0.04
+            : 0.25 + Math.sin(t * 1.0) * 0.08;
         }
         if (leftArmRef.current && rightArmRef.current) {
           leftArmRef.current.rotation.x = -0.35;
           rightArmRef.current.rotation.x = -0.35;
         }
-      } else if (agent.activity === "Main Game") {
-        if (rightArmRef.current) {
-          rightArmRef.current.rotation.x = -0.75 + Math.sin(t * 4.5) * 0.45;
-        }
-        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.3;
       } else if (agent.activity === "Ngobrol") {
         if (headRef.current) {
           headRef.current.rotation.y = Math.sin(t * 2.4) * 0.26;
@@ -940,11 +1081,6 @@ function HumanAvatar({
           leftArmRef.current.rotation.x = -0.35 + Math.sin(t * 2.2) * 0.15;
           rightArmRef.current.rotation.x = -0.45 + Math.cos(t * 2.2) * 0.18;
         }
-      } else if (agent.activity === "Ngopi" || agent.activity === "Makan") {
-        if (rightArmRef.current) {
-          rightArmRef.current.rotation.x = -0.82 + Math.sin(t * 1.6) * 0.22;
-        }
-        if (leftArmRef.current) leftArmRef.current.rotation.x = -0.3;
       } else {
         if (leftArmRef.current && rightArmRef.current) {
           leftArmRef.current.rotation.x = -0.25;
@@ -1017,12 +1153,69 @@ function HumanAvatar({
           <boxGeometry args={[0.085, 0.3, 0.085]} />
           <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
         </mesh>
+        {/* Tray / Bowl when Eating */}
+        <group ref={foodPropRef} position={[0.08, -0.28, 0.12]} visible={false}>
+          <mesh>
+            <cylinderGeometry args={[0.11, 0.09, 0.03, 12]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.025, 0]}>
+            <sphereGeometry args={[0.055, 8, 8]} />
+            <meshStandardMaterial color="#f59e0b" roughness={0.6} />
+          </mesh>
+        </group>
       </group>
       <group ref={rightArmRef} position={[torsoW / 2 + 0.05, 0.44, 0]}>
         <mesh position={[0, -0.14, 0]} castShadow>
           <boxGeometry args={[0.085, 0.3, 0.085]} />
           <meshStandardMaterial color={agent.shirtColor} roughness={0.5} />
         </mesh>
+        {/* Glowing Tablet Prop */}
+        <group
+          ref={tabletPropRef}
+          position={[-0.14, -0.28, 0.14]}
+          rotation={[-0.55, 0, 0]}
+          visible={false}
+        >
+          <RoundedBox args={[0.24, 0.17, 0.016]} radius={0.01}>
+            <meshStandardMaterial color="#0f172a" metalness={0.4} roughness={0.3} />
+          </RoundedBox>
+          <mesh position={[0, 0, 0.01]}>
+            <planeGeometry args={[0.2, 0.13]} />
+            <meshStandardMaterial
+              color="#38bdf8"
+              emissive="#0ea5e9"
+              emissiveIntensity={1.0}
+            />
+          </mesh>
+        </group>
+        {/* Coffee Mug Prop */}
+        <group ref={coffeePropRef} position={[0, -0.28, 0.08]} visible={false}>
+          <mesh>
+            <cylinderGeometry args={[0.042, 0.036, 0.095, 10]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.048, 0]}>
+            <cylinderGeometry args={[0.036, 0.036, 0.01, 10]} />
+            <meshStandardMaterial color="#451a03" />
+          </mesh>
+        </group>
+        {/* Pingpong Paddle Prop */}
+        <group
+          ref={paddlePropRef}
+          position={[0, -0.29, 0.09]}
+          rotation={[0.4, 0, 0]}
+          visible={false}
+        >
+          <mesh position={[0, 0.03, 0]}>
+            <cylinderGeometry args={[0.016, 0.016, 0.09, 8]} />
+            <meshStandardMaterial color="#d97706" />
+          </mesh>
+          <mesh position={[0, 0.11, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 0.015, 14]} />
+            <meshStandardMaterial color="#ef4444" />
+          </mesh>
+        </group>
       </group>
 
       <group ref={headRef} position={[0, 0.64, 0]}>
@@ -1273,6 +1466,80 @@ function WorkstationFurniture({
   );
 }
 
+function PingPongTable3D({ active }: { active: boolean }) {
+  const ballRef = useRef<THREE.Mesh>(null);
+  const paddleLRef = useRef<THREE.Mesh>(null);
+  const paddleRRef = useRef<THREE.Mesh>(null);
+  const tRef = useRef(0);
+
+  useFrame((_, delta) => {
+    tRef.current += delta;
+    const t = tRef.current;
+    const speed = active ? 3.2 : 1.6;
+    const phase = t * speed;
+    // Oscillate ball smoothly from x=-0.65 to x=+0.65 over the center net
+    const x = Math.sin(phase) * 0.65;
+    const z = Math.sin(phase * 0.7) * 0.22;
+    const bounce = Math.abs(Math.sin(phase * 2));
+    const y = 0.64 + bounce * 0.22;
+
+    if (ballRef.current) {
+      ballRef.current.position.set(x, y, z);
+    }
+    if (paddleLRef.current) {
+      paddleLRef.current.position.set(-0.78, 0.74, z * 0.8);
+      paddleLRef.current.rotation.z = Math.sin(phase) * 0.35;
+    }
+    if (paddleRRef.current) {
+      paddleRRef.current.position.set(0.78, 0.74, z * 0.8);
+      paddleRRef.current.rotation.z = -Math.sin(phase) * 0.35;
+    }
+  });
+
+  return (
+    <group position={[-6.4, 6.4, -2.1]}>
+      {/* Green Pingpong Tabletop */}
+      <mesh position={[0, 0.56, 0]} castShadow>
+        <boxGeometry args={[1.56, 0.08, 1.02]} />
+        <meshStandardMaterial color="#15803d" roughness={0.35} />
+      </mesh>
+      {/* Crisp White Border Markings */}
+      <mesh position={[0, 0.602, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.45, 0.465, 4]} />
+        <meshBasicMaterial color="#f8fafc" />
+      </mesh>
+      {/* Center Mesh Net */}
+      <mesh position={[0, 0.65, 0]}>
+        <boxGeometry args={[0.03, 0.12, 1.04]} />
+        <meshStandardMaterial color="#f8fafc" transparent opacity={0.85} />
+      </mesh>
+      {/* Table Support Base */}
+      <mesh position={[0, 0.28, 0]}>
+        <boxGeometry args={[1.0, 0.52, 0.65]} />
+        <meshStandardMaterial color="#1e293b" />
+      </mesh>
+      {/* Live Animated Pingpong Ball */}
+      <mesh ref={ballRef} position={[0, 0.76, 0]} castShadow>
+        <sphereGeometry args={[0.042, 10, 10]} />
+        <meshStandardMaterial
+          color="#fb923c"
+          emissive="#f97316"
+          emissiveIntensity={0.7}
+        />
+      </mesh>
+      {/* Left & Right Table Paddles */}
+      <mesh ref={paddleLRef} position={[-0.78, 0.74, 0]}>
+        <boxGeometry args={[0.02, 0.15, 0.14]} />
+        <meshStandardMaterial color="#ef4444" />
+      </mesh>
+      <mesh ref={paddleRRef} position={[0.78, 0.74, 0]}>
+        <boxGeometry args={[0.02, 0.15, 0.14]} />
+        <meshStandardMaterial color="#3b82f6" />
+      </mesh>
+    </group>
+  );
+}
+
 type RoamPhase =
   | "AT_SPOT"
   | "STANDING_UP"
@@ -1287,6 +1554,15 @@ interface WaypointStep {
   kind: "walk" | "board_lift";
 }
 
+interface QueuedDestination {
+  pos: [number, number, number];
+  floor: number;
+  rotY: number;
+  pose: "desk" | "standing" | "lounge";
+  prop: HeldPropKind;
+  watchTv: boolean;
+}
+
 interface RoamState {
   pos: THREE.Vector3;
   rotY: number;
@@ -1297,10 +1573,13 @@ interface RoamState {
   finalFloor: number;
   finalRotY: number;
   finalPose: "desk" | "standing" | "lounge";
+  finalProp: HeldPropKind;
+  finalWatchTv: boolean;
   sitBlend: number;
   stridePhase: number;
   nextChangeAt: number;
   hasPendingMove: boolean;
+  queuedMove?: QueuedDestination;
 }
 
 function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | null {
@@ -1457,14 +1736,17 @@ function OfficeWorldSimulation({
     doorOpen: 0,
   });
 
-  const [bubbleTick, setBubbleTick] = useState(0);
+  // 1-second deterministic clock: drives 4s conversation rotation & 5s thought expiration
+  const [secTick, setSecTick] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setBubbleTick((prev) => (prev + 1) % 1000);
-    }, 3600);
+      setSecTick((prev) => (prev + 1) % 3600);
+    }, 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const bubbleTick = Math.floor(secTick / 4);
 
   const baseAssignments = useMemo(() => {
     const slotCursor: Record<AgentActivity, number> = {
@@ -1482,6 +1764,8 @@ function OfficeWorldSimulation({
         position: [0, 0, 0] as [number, number, number],
         rotationY: 0,
         pose: "desk" as const,
+        prop: "none" as HeldPropKind,
+        watchTv: false,
       };
 
       const breakPool = BREAK_SPOTS[agent.activity];
@@ -1505,6 +1789,8 @@ function OfficeWorldSimulation({
           homeFloor: chosen.floor,
           homeRotY: chosen.rotationY,
           homePose: chosen.pose,
+          homeProp: chosen.prop ?? ("none" as HeldPropKind),
+          homeWatchTv: Boolean(chosen.watchTv),
         };
       }
 
@@ -1515,6 +1801,8 @@ function OfficeWorldSimulation({
         homeFloor: agent.floor,
         homeRotY: workSpot.rotationY,
         homePose: workSpot.pose,
+        homeProp: workSpot.prop ?? ("none" as HeldPropKind),
+        homeWatchTv: Boolean(workSpot.watchTv),
       };
     });
   }, [agents]);
@@ -1524,12 +1812,33 @@ function OfficeWorldSimulation({
     destPos: [number, number, number],
     destFloor: number,
     destRotY: number,
-    destPose: "desk" | "standing" | "lounge"
+    destPose: "desk" | "standing" | "lounge",
+    destProp: HeldPropKind = "none",
+    destWatchTv = false
   ) {
+    // Never mutate an active elevator ride mid-flight; queue until cleanly exited on dest floor!
+    if (
+      roam.phase === "WAITING_LIFT" ||
+      roam.phase === "ON_LIFT" ||
+      roam.phase === "EXITING_LIFT"
+    ) {
+      roam.queuedMove = {
+        pos: destPos,
+        floor: destFloor,
+        rotY: destRotY,
+        pose: destPose,
+        prop: destProp,
+        watchTv: destWatchTv,
+      };
+      return;
+    }
+
     roam.finalPos.set(...destPos);
     roam.finalFloor = destFloor;
     roam.finalRotY = destRotY;
     roam.finalPose = destPose;
+    roam.finalProp = destProp;
+    roam.finalWatchTv = destWatchTv;
     roam.hasPendingMove = true;
     if (roam.phase === "AT_SPOT" || roam.phase === "SITTING_DOWN") {
       roam.phase = roam.sitBlend > 0.05 ? "STANDING_UP" : "WALKING";
@@ -1564,6 +1873,8 @@ function OfficeWorldSimulation({
           finalFloor: item.homeFloor,
           finalRotY: item.homeRotY,
           finalPose: item.homePose,
+          finalProp: item.homeProp,
+          finalWatchTv: item.homeWatchTv,
           sitBlend: initSit,
           stridePhase: 0,
           nextChangeAt: now + 4 + Math.random() * 10,
@@ -1576,20 +1887,31 @@ function OfficeWorldSimulation({
         const targetFloor = isWorking ? item.agent.floor : item.homeFloor;
         const targetRotY = isWorking ? item.workSpot.rotationY : item.homeRotY;
         const targetPose = isWorking ? item.workSpot.pose : item.homePose;
+        const targetProp: HeldPropKind = isWorking
+          ? (item.workSpot.prop ?? "none")
+          : item.homeProp;
+        const targetWatchTv = isWorking
+          ? Boolean(item.workSpot.watchTv)
+          : item.homeWatchTv;
 
         const distChanged =
           existing.finalFloor !== targetFloor ||
+          existing.finalProp !== targetProp ||
           Math.hypot(
             existing.finalPos.x - targetPos[0],
             existing.finalPos.z - targetPos[2]
           ) > 0.25;
 
-        if (
-          distChanged &&
-          existing.phase !== "ON_LIFT" &&
-          existing.phase !== "EXITING_LIFT"
-        ) {
-          scheduleMove(existing, targetPos, targetFloor, targetRotY, targetPose);
+        if (distChanged) {
+          scheduleMove(
+            existing,
+            targetPos,
+            targetFloor,
+            targetRotY,
+            targetPose,
+            targetProp,
+            targetWatchTv
+          );
         }
       }
     }
@@ -1693,7 +2015,15 @@ function OfficeWorldSimulation({
           if (spotsOnFloor.length > 0) {
             const dest =
               spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
-            scheduleMove(roam, dest.position, dest.floor, dest.rotationY, dest.pose);
+            scheduleMove(
+              roam,
+              dest.position,
+              dest.floor,
+              dest.rotationY,
+              dest.pose,
+              dest.prop ?? "none",
+              Boolean(dest.watchTv)
+            );
           }
         } else if (
           item.agent.activity === "Jalan" ||
@@ -1709,7 +2039,11 @@ function OfficeWorldSimulation({
             ],
             roam.currentFloor,
             Math.random() * Math.PI * 2,
-            "standing"
+            "standing",
+            item.agent.activity === "Ngobrol" && Math.random() > 0.5
+              ? "tablet"
+              : "none",
+            false
           );
         }
       }
@@ -1746,8 +2080,18 @@ function OfficeWorldSimulation({
           if (arrived) {
             roam.waypoints.shift();
             if (nextWp.kind === "board_lift") {
-              roam.rotY = Math.PI; // face elevator door at z = 1.6
-              roam.phase = "WAITING_LIFT";
+              // Strictly ONLY board lift if going to a DIFFERENT floor!
+              if (roam.finalFloor !== roam.currentFloor) {
+                roam.rotY = Math.PI; // face elevator door at z = 1.6
+                roam.phase = "WAITING_LIFT";
+              } else {
+                roam.waypoints = buildDoorAwarePath(
+                  roam.pos,
+                  roam.currentFloor,
+                  roam.finalPos,
+                  roam.finalFloor
+                );
+              }
             } else if (roam.waypoints.length === 0) {
               walkingNow = false;
               roam.phase = roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
@@ -1756,33 +2100,48 @@ function OfficeWorldSimulation({
         }
       } else if (roam.phase === "WAITING_LIFT") {
         walkingNow = false;
-        if (lift.riderId === null) {
-          lift.riderId = id;
-          lift.doorFloor = roam.currentFloor;
-          lift.targetY = FLOOR_Y[roam.currentFloor] + 0.75;
-          lift.status =
-            Math.abs(lift.cabinY - lift.targetY) < 0.05
-              ? "OPENING_PICKUP"
-              : "FETCHING";
-        }
-
-        if (lift.riderId === id && lift.status === "BOARDING") {
-          const cabinCenter = new THREE.Vector3(
-            0,
-            FLOOR_Y[roam.currentFloor],
-            1.6
+        // Defensive guard: never board lift unless destination floor differs
+        if (roam.finalFloor === roam.currentFloor) {
+          if (lift.riderId === id) {
+            lift.riderId = null;
+            lift.status = "IDLE";
+          }
+          roam.waypoints = buildDoorAwarePath(
+            roam.pos,
+            roam.currentFloor,
+            roam.finalPos,
+            roam.finalFloor
           );
-          walkingNow = true;
-          roam.stridePhase += dt * 5.2;
-          roam.rotY = Math.PI;
-          const inLift = moveToward(roam.pos, cabinCenter, WALK_SPEED * dt);
-          if (inLift) {
-            walkingNow = false;
-            roam.rotY = 0;
-            roam.phase = "ON_LIFT";
-            lift.targetY = FLOOR_Y[roam.finalFloor] + 0.75;
+          roam.phase = "WALKING";
+        } else {
+          if (lift.riderId === null) {
+            lift.riderId = id;
             lift.doorFloor = roam.currentFloor;
-            lift.status = "CLOSING_PICKUP";
+            lift.targetY = FLOOR_Y[roam.currentFloor] + 0.75;
+            lift.status =
+              Math.abs(lift.cabinY - lift.targetY) < 0.05
+                ? "OPENING_PICKUP"
+                : "FETCHING";
+          }
+
+          if (lift.riderId === id && lift.status === "BOARDING") {
+            const cabinCenter = new THREE.Vector3(
+              0,
+              FLOOR_Y[roam.currentFloor],
+              1.6
+            );
+            walkingNow = true;
+            roam.stridePhase += dt * 5.2;
+            roam.rotY = Math.PI;
+            const inLift = moveToward(roam.pos, cabinCenter, WALK_SPEED * dt);
+            if (inLift) {
+              walkingNow = false;
+              roam.rotY = 0;
+              roam.phase = "ON_LIFT";
+              lift.targetY = FLOOR_Y[roam.finalFloor] + 0.75;
+              lift.doorFloor = roam.currentFloor;
+              lift.status = "CLOSING_PICKUP";
+            }
           }
         }
       } else if (roam.phase === "ON_LIFT") {
@@ -1812,6 +2171,11 @@ function OfficeWorldSimulation({
           lift.doorFloor = roam.finalFloor;
           lift.status = "CLOSING_DROPOFF";
           roam.phase = "WALKING";
+          if (roam.queuedMove) {
+            const q = roam.queuedMove;
+            roam.queuedMove = undefined;
+            scheduleMove(roam, q.pos, q.floor, q.rotY, q.pose, q.prop, q.watchTv);
+          }
         }
       } else if (roam.phase === "SITTING_DOWN") {
         walkingNow = false;
@@ -1850,6 +2214,8 @@ function OfficeWorldSimulation({
         sitBlend: roam.sitBlend,
         isWalking: walkingNow,
         stridePhase: roam.stridePhase,
+        prop: roam.phase === "AT_SPOT" ? roam.finalProp : "none",
+        watchTv: roam.phase === "AT_SPOT" ? roam.finalWatchTv : false,
       } satisfies MotionAnimInput;
       grp.position.copy(roam.pos);
       grp.rotation.y = roam.rotY;
@@ -1879,27 +2245,75 @@ function OfficeWorldSimulation({
     }
   });
 
-  function computeBubbleText(agent: AgentRecord, idx: number): string | undefined {
+  // White speech box ONLY for real spoken dialogue / storytelling / banter.
+  // Thoughts ("memikirkan sesuatu") vanish automatically after 5 seconds!
+  function computeSpeechAndThought(
+    agent: AgentRecord,
+    idx: number
+  ): { speechText?: string; thoughtText?: string } {
     if (agent.status === "WAITING_APPROVAL") {
-      return "Mohon konfirmasi Bos!";
+      return { speechText: "Mohon ACC Bos Dyan!" };
     }
-    if (agent.status === "WORKING" || agent.activity === "Kerja") {
-      return agent.currentTask.length > 26
-        ? `${agent.currentTask.slice(0, 24)}..`
-        : agent.currentTask;
-    }
-    if (agent.activity === "Istirahat") return "zzz...";
-    if (agent.activity === "Ngobrol") {
-      if (latestMemo && (idx + bubbleTick) % 3 === 0) {
-        return latestMemo.message.slice(0, 24) + "..";
+
+    // Active conversation / storytelling / gaming banter -> persistent white speech box
+    if (agent.status === "IDLE") {
+      if (agent.activity === "Ngobrol") {
+        if (latestMemo && (idx + bubbleTick) % 3 === 0) {
+          return { speechText: `${latestMemo.message.slice(0, 26)}..` };
+        }
+        return {
+          speechText:
+            SMALL_TALK_LINES[(idx + bubbleTick) % SMALL_TALK_LINES.length],
+        };
       }
-      return SMALL_TALK_LINES[(idx + bubbleTick) % SMALL_TALK_LINES.length];
+      if (agent.activity === "Ngopi") {
+        return {
+          speechText:
+            COFFEE_STORY_LINES[
+              (idx * 2 + bubbleTick) % COFFEE_STORY_LINES.length
+            ],
+        };
+      }
+      if (agent.activity === "Main Game") {
+        return {
+          speechText:
+            GAMING_BANTER_LINES[
+              (idx + bubbleTick) % GAMING_BANTER_LINES.length
+            ],
+        };
+      }
+      if (agent.activity === "Makan") {
+        return {
+          speechText:
+            DINING_TV_CHAT_LINES[
+              (idx + bubbleTick) % DINING_TV_CHAT_LINES.length
+            ],
+        };
+      }
     }
-    if (agent.activity === "Ngopi") return "ngopi dulu...";
-    if (agent.activity === "Makan") return "makan siang...";
-    if (agent.activity === "Main Game") return "gas pingpong!";
-    if (agent.activity === "Jalan") return "jalan bentar...";
-    return undefined;
+
+    // Silent thoughts (working, resting, walking): show for 5 seconds, then disappear!
+    const cycleSec = (secTick + idx * 5) % 18;
+    if (cycleSec >= 5) {
+      return {};
+    }
+
+    if (agent.status === "WORKING" || agent.activity === "Kerja") {
+      const snippet =
+        agent.currentTask.length > 26
+          ? `${agent.currentTask.slice(0, 24)}..`
+          : agent.currentTask;
+      return { thoughtText: snippet };
+    }
+    if (agent.activity === "Istirahat") {
+      return {
+        thoughtText: idx % 2 === 0 ? "zzz..." : "Cek ide di tablet...",
+      };
+    }
+    if (agent.activity === "Jalan") {
+      return { thoughtText: "Lagi cari inspirasi..." };
+    }
+    return {};
   }
 
   return (
@@ -2033,7 +2447,7 @@ function OfficeWorldSimulation({
           workSpot.pose === "desk" &&
           (agent.status === "WORKING" || agent.activity === "Kerja");
 
-        const bubbleText = computeBubbleText(agent, idx);
+        const { speechText, thoughtText } = computeSpeechAndThought(agent, idx);
 
         return (
           <group key={agent.id}>
@@ -2081,7 +2495,8 @@ function OfficeWorldSimulation({
               <TextPillBillboard
                 text={agent.name}
                 subtext={`${agent.activity}${isLocked ? " • LOCKED" : agent.status !== "IDLE" ? ` • ${agent.status}` : ""}`}
-                bubbleText={bubbleText}
+                speechText={speechText}
+                thoughtText={thoughtText}
                 position={[0, isPublisher ? 2.25 : 1.85, 0]}
                 scale={[1.42, 0.4]}
                 borderColor={isSelected ? "#38bdf8" : statusColor}
@@ -2146,12 +2561,14 @@ function FloorDeck({
   accent,
   leftDoorZs,
   rightDoorZs,
+  onSelectFloor,
 }: {
   y: number;
   label: string;
   accent: string;
   leftDoorZs: number[];
   rightDoorZs: number[];
+  onSelectFloor?: () => void;
 }) {
   return (
     <group position={[0, y, 0]}>
@@ -2203,6 +2620,7 @@ function FloorDeck({
         scale={[1.7, 0.42]}
         borderColor={accent}
         bgColor="rgba(15, 23, 42, 0.95)"
+        onClick={onSelectFloor}
       />
 
       <PottedPlant position={[-7.8, 0, 6.2]} />
@@ -2215,9 +2633,13 @@ function FloorDeck({
 }
 
 function OfficeBuilding3D({
+  hasActivePingPong,
   onSelectRoom,
+  onSelectPreset,
 }: {
+  hasActivePingPong: boolean;
   onSelectRoom: (roomId: RoomId) => void;
+  onSelectPreset: (preset: CameraPreset) => void;
 }) {
   const [tvTick, setTvTick] = useState(0);
 
@@ -2237,6 +2659,7 @@ function OfficeBuilding3D({
         accent="#a855f7"
         leftDoorZs={[-2.2, 1.5]}
         rightDoorZs={[-1.0]}
+        onSelectFloor={() => onSelectPreset("floor3")}
       />
       {/* Ruang Game (clickable) */}
       <mesh
@@ -2250,20 +2673,7 @@ function OfficeBuilding3D({
         <planeGeometry args={[3.3, 7.0]} />
         <meshStandardMaterial color="#141129" roughness={0.6} />
       </mesh>
-      <group position={[-6.4, 6.4, -2.1]}>
-        <mesh position={[0, 0.56, 0]} castShadow>
-          <boxGeometry args={[1.5, 0.08, 1.0]} />
-          <meshStandardMaterial color="#15803d" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 0.65, 0]}>
-          <boxGeometry args={[0.04, 0.14, 1.02]} />
-          <meshStandardMaterial color="#f8fafc" />
-        </mesh>
-        <mesh position={[0, 0.28, 0]}>
-          <boxGeometry args={[1.0, 0.52, 0.65]} />
-          <meshStandardMaterial color="#1e293b" />
-        </mesh>
-      </group>
+      <PingPongTable3D active={hasActivePingPong} />
       {[-7.5, -6.7].map((ax, i) => (
         <mesh key={i} position={[ax, 7.15, -5.8]} castShadow>
           <boxGeometry args={[0.65, 1.45, 0.6]} />
@@ -2356,8 +2766,9 @@ function OfficeBuilding3D({
         borderColor="#10b981"
         onClick={() => onSelectRoom("Studio Suara")}
       />
-      {/* L3 Front-Right Waiting Sofa at [4.5, 6.4, 5.1] */}
+      {/* L3 Front-Right Waiting Sofa at [4.5, 6.4, 5.1] + Lounge TV Display */}
       <PlushSofa position={[4.5, 6.4, 5.1]} rotationY={Math.PI} color="#334155" />
+      <WallTvDisplay position={[4.5, 7.95, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* LANTAI 2 (y = 3.2) */}
       <FloorDeck
@@ -2366,6 +2777,7 @@ function OfficeBuilding3D({
         accent="#f59e0b"
         leftDoorZs={[-1.0]}
         rightDoorZs={[-1.0]}
+        onSelectFloor={() => onSelectPreset("floor2")}
       />
       <WallTvDisplay position={[-4.95, 4.9, -6.56]} kind="edit-queue" tick={tvTick} />
       <WallTvDisplay position={[4.95, 4.9, -6.56]} kind="motion-board" tick={tvTick} />
@@ -2454,6 +2866,9 @@ function OfficeBuilding3D({
         borderColor="#d97706"
         onClick={() => onSelectRoom("Pantry & Istirahat")}
       />
+      {/* L2 Dining & Coffee Lounge TV Displays facing viewers */}
+      <WallTvDisplay position={[4.6, 4.85, 3.74]} kind="pantry-news" tick={tvTick} />
+      <WallTvDisplay position={[-4.0, 4.85, 3.74]} kind="ceo-kpi" tick={tvTick} />
 
       {/* LANTAI 1 (y = 0.0) */}
       <FloorDeck
@@ -2462,6 +2877,7 @@ function OfficeBuilding3D({
         accent="#06b6d4"
         leftDoorZs={[-1.2]}
         rightDoorZs={[-0.5]}
+        onSelectFloor={() => onSelectPreset("floor1")}
       />
       <WallTvDisplay position={[-4.95, 1.7, -6.56]} kind="research-chart" tick={tvTick} />
       <WallTvDisplay position={[4.95, 1.7, -6.56]} kind="qc-notice" tick={tvTick} />
@@ -2526,8 +2942,9 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("SEO, Naskah & QC")}
       />
 
-      {/* L1 Front-Right Waiting Sofa at [4.5, 0, 5.1] */}
+      {/* L1 Front-Right Waiting Sofa at [4.5, 0, 5.1] + Lounge TV Display */}
       <PlushSofa position={[4.5, 0, 5.1]} rotationY={Math.PI} color="#334155" />
+      <WallTvDisplay position={[4.5, 1.55, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* L1 Lobby Reception Desk */}
       <RoundedBox
@@ -2560,7 +2977,13 @@ export default function OfficeScene({
   focusTarget,
   onSelectAgent,
   onSelectRoom,
+  onSelectPreset,
 }: OfficeSceneProps) {
+  const hasActivePingPong = useMemo(
+    () => agents.some((a) => a.activity === "Main Game"),
+    [agents]
+  );
+
   const [webglSupported] = useState(() => {
     if (typeof window === "undefined") return true;
     try {
@@ -2585,12 +3008,53 @@ export default function OfficeScene({
     );
   }
 
+  const isOverview =
+    focusTarget.kind === "preset" && focusTarget.preset === "overview";
+
   return (
     <div className="relative h-full w-full min-h-[340px] sm:min-h-[480px] overflow-hidden rounded-xl bg-[#070b14]">
+      {/* Quick Floor & Whole-Office Camera HUD Overlay */}
+      <div className="pointer-events-auto absolute left-2.5 top-2.5 z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-950/80 px-2 py-1.5 backdrop-blur-md">
+        {(
+          [
+            { id: "overview", label: "Seluruh Kantor" },
+            { id: "floor1", label: "Lantai 1" },
+            { id: "floor2", label: "Lantai 2" },
+            { id: "floor3", label: "Lantai 3" },
+          ] as const
+        ).map((item) => {
+          const active =
+            focusTarget.kind === "preset" && focusTarget.preset === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectPreset(item.id)}
+              className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold transition-colors sm:text-[11px] ${
+                active
+                  ? "bg-sky-500 text-slate-950"
+                  : "bg-slate-900 text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+        {!isOverview && (
+          <button
+            type="button"
+            onClick={() => onSelectPreset("overview")}
+            className="rounded-lg border border-emerald-500/60 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-500/30 sm:text-[11px]"
+          >
+            Kembali ke Semua Lantai
+          </button>
+        )}
+      </div>
+
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 2]}
-        camera={{ position: [0, 14.2, 20.5], fov: 40 }}
+        camera={{ position: [0, 14.4, 21.0], fov: 40 }}
       >
         <color attach="background" args={["#070b14"]} />
         <fog attach="fog" args={["#070b14", 30, 62]} />
@@ -2607,7 +3071,11 @@ export default function OfficeScene({
         <pointLight position={[0, 5.4, 2]} intensity={0.8} color="#fef3c7" />
         <pointLight position={[0, 2.2, 2]} intensity={0.8} color="#e0f2fe" />
 
-        <OfficeBuilding3D onSelectRoom={onSelectRoom} />
+        <OfficeBuilding3D
+          hasActivePingPong={hasActivePingPong}
+          onSelectRoom={onSelectRoom}
+          onSelectPreset={onSelectPreset}
+        />
         <MemoSignalBeam latestMemo={latestMemo} />
         <OfficeWorldSimulation
           agents={agents}

@@ -100,6 +100,10 @@ export function AgencyWorkspace() {
     setFocusTarget({ kind: "room", roomId });
   }, []);
 
+  const handleSelectPresetAndFocus = useCallback((preset: CameraPreset) => {
+    setFocusTarget({ kind: "preset", preset });
+  }, []);
+
   const focusLabel = useMemo(() => {
     if (focusTarget.kind === "room") return `Ruangan: ${focusTarget.roomId}`;
     if (focusTarget.kind === "employee") {
@@ -934,10 +938,10 @@ export function AgencyWorkspace() {
                   )}
                   {(
                     [
-                      { id: "overview", label: "3 Lantai" },
-                      { id: "floor3", label: "L3: CEO/Game/Suara" },
-                      { id: "floor2", label: "L2: Edit/Motion" },
-                      { id: "floor1", label: "L1: Riset/QC" },
+                      { id: "overview", label: "Seluruh Kantor" },
+                      { id: "floor1", label: "Lantai 1" },
+                      { id: "floor2", label: "Lantai 2" },
+                      { id: "floor3", label: "Lantai 3" },
                       { id: "qc", label: "Fokus QC" },
                     ] as const
                   ).map((preset: { id: CameraPreset; label: string }) => {
@@ -948,9 +952,7 @@ export function AgencyWorkspace() {
                       <button
                         key={preset.id}
                         type="button"
-                        onClick={() =>
-                          setFocusTarget({ kind: "preset", preset: preset.id })
-                        }
+                        onClick={() => handleSelectPresetAndFocus(preset.id)}
                         className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
                           isActivePreset
                             ? "border-sky-500 bg-sky-500/20 text-sky-200"
@@ -973,6 +975,7 @@ export function AgencyWorkspace() {
                   focusTarget={focusTarget}
                   onSelectAgent={handleSelectAgentAndFocus}
                   onSelectRoom={handleSelectRoomAndFocus}
+                  onSelectPreset={handleSelectPresetAndFocus}
                 />
               </div>
 
