@@ -36,7 +36,11 @@ import type {
   ProjectStatus,
   VideoProjectRecord,
 } from "@/types/agency";
-import type { CameraPreset } from "./office-3d/OfficeScene";
+import type {
+  CameraFocusTarget,
+  CameraPreset,
+  RoomId,
+} from "./office-3d/OfficeScene";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
 import { CharacterEditorModal } from "./CharacterEditorModal";
@@ -79,10 +83,33 @@ export function AgencyWorkspace() {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<AgentRecord | null>(null);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("overview");
+  const [focusTarget, setFocusTarget] = useState<CameraFocusTarget>({
+    kind: "preset",
+    preset: "overview",
+  });
   const [highlightedActivity, setHighlightedActivity] = useState<
     AgentActivity | "ALL"
   >("ALL");
+
+  const handleSelectAgentAndFocus = useCallback((agent: AgentRecord) => {
+    setSelectedAgent(agent);
+    setFocusTarget({ kind: "employee", agentId: agent.id });
+  }, []);
+
+  const handleSelectRoomAndFocus = useCallback((roomId: RoomId) => {
+    setFocusTarget({ kind: "room", roomId });
+  }, []);
+
+  const focusLabel = useMemo(() => {
+    if (focusTarget.kind === "room") return `Ruangan: ${focusTarget.roomId}`;
+    if (focusTarget.kind === "employee") {
+      const targetAgent =
+        snapshot?.agents.find((item) => item.id === focusTarget.agentId) ??
+        selectedAgent;
+      return `Karyawan: ${targetAgent?.name ?? "Terpilih"}`;
+    }
+    return null;
+  }, [focusTarget, selectedAgent, snapshot?.agents]);
 
   // Quick Command Bar (works directly from Phone & Laptop)
   const [quickPrompt, setQuickPrompt] = useState("");
@@ -889,7 +916,22 @@ export function AgencyWorkspace() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {focusLabel && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFocusTarget({ kind: "preset", preset: "overview" })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-200 transition-colors hover:bg-emerald-500/25"
+                      title="Klik untuk reset kamera ke seluruh gedung"
+                    >
+                      <span>{focusLabel}</span>
+                      <span className="rounded bg-emerald-950/80 px-1 text-[10px] text-emerald-300">
+                        Reset
+                      </span>
+                    </button>
+                  )}
                   {(
                     [
                       { id: "overview", label: "3 Lantai" },
@@ -898,20 +940,27 @@ export function AgencyWorkspace() {
                       { id: "floor1", label: "L1: Riset/QC" },
                       { id: "qc", label: "Fokus QC" },
                     ] as const
-                  ).map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setCameraPreset(preset.id)}
-                      className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
-                        cameraPreset === preset.id
-                          ? "border-sky-500 bg-sky-500/20 text-sky-200"
-                          : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
+                  ).map((preset: { id: CameraPreset; label: string }) => {
+                    const isActivePreset =
+                      focusTarget.kind === "preset" &&
+                      focusTarget.preset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          setFocusTarget({ kind: "preset", preset: preset.id })
+                        }
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          isActivePreset
+                            ? "border-sky-500 bg-sky-500/20 text-sky-200"
+                            : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -921,8 +970,9 @@ export function AgencyWorkspace() {
                   latestMemo={latestMemo}
                   selectedAgentId={selectedAgent?.id ?? null}
                   highlightedActivity={highlightedActivity}
-                  onSelectAgent={(agent) => setSelectedAgent(agent)}
-                  cameraPreset={cameraPreset}
+                  focusTarget={focusTarget}
+                  onSelectAgent={handleSelectAgentAndFocus}
+                  onSelectRoom={handleSelectRoomAndFocus}
                 />
               </div>
 
@@ -1002,7 +1052,7 @@ export function AgencyWorkspace() {
                 selectedAgentId={selectedAgent?.id ?? null}
                 highlightedActivity={highlightedActivity}
                 onSelectActivity={setHighlightedActivity}
-                onSelectAgent={(agent) => setSelectedAgent(agent)}
+                onSelectAgent={handleSelectAgentAndFocus}
                 onEditCharacter={(agent) => setEditingAgent(agent)}
                 onSendOwnerChat={handleSendOwnerChat}
               />
