@@ -130,63 +130,100 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   // Operasional, Game, Pantry & Lounge — ALL lounge spots align 1:1 with actual 3D seats!
   "game-break-1": { position: [-7.35, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
   "game-break-2": { position: [-5.45, 6.4, -2.1], rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
-  "lounge-coffee-1": { position: [-3.4, 3.2, 5.0], rotationY: 0.35, pose: "lounge", prop: "coffee" },
-  "pantry-eat-1": { position: [3.9, 3.2, 5.85], rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true },
-  "rest-break-1": { position: [5.1, 0, 5.1], rotationY: Math.PI, pose: "lounge", prop: "tablet", watchTv: true },
+  "lounge-coffee-1": { position: [-3.65, 3.2, 5.0], rotationY: 0.15, pose: "lounge", prop: "coffee" },
+  "pantry-eat-1": { position: [3.8, 3.2, 5.85], rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true },
+  "rest-break-1": { position: [5.39, 0, 5.1], rotationY: Math.PI, pose: "lounge", prop: "tablet", watchTv: true },
   "lobby-admin": { position: [-5.2, 0, 5.4], rotationY: 0, pose: "standing", prop: "tablet" },
 };
 
-// Every single "lounge" sitting spot matches an exact 3D stool, dining chair, or sofa!
-const BREAK_SPOTS: Record<
-  AgentActivity,
-  Array<{
-    position: [number, number, number];
-    floor: number;
-    rotationY: number;
-    pose: "standing" | "lounge";
-    prop?: HeldPropKind;
-    watchTv?: boolean;
-  }>
-> = {
-  "Main Game": [
-    { position: [-7.35, 6.4, -2.1], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
-    { position: [-5.45, 6.4, -2.1], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
-    { position: [-7.4, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-    { position: [-6.6, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-    { position: [-6.8, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // Seated on L3 Gaming Sofa checking tablet
-  ],
+interface BreakSpotDef {
+  position: [number, number, number];
+  floor: number;
+  rotationY: number;
+  pose: "standing" | "lounge";
+  prop?: HeldPropKind;
+  watchTv?: boolean;
+}
+
+// Strict 1v1 or 2v2 active Pingpong player coordinates (no solo player, max 4!)
+const PINGPONG_1V1_SLOTS: BreakSpotDef[] = [
+  { position: [-7.35, 6.4, -2.1], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-5.45, 6.4, -2.1], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+];
+
+const PINGPONG_2V2_SLOTS: BreakSpotDef[] = [
+  { position: [-7.35, 6.4, -2.48], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-7.35, 6.4, -1.72], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-5.45, 6.4, -2.48], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-5.45, 6.4, -1.72], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+];
+
+// Spectator & non-pingpong game spots for anyone waiting to play next match
+const GAME_SPECTATOR_SLOTS: BreakSpotDef[] = [
+  { position: [-7.15, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+  { position: [-6.4, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+  { position: [-5.65, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+  { position: [-7.15, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
+  { position: [-6.4, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
+  { position: [-5.65, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
+  { position: [-7.25, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // Gaming Sofa Seat 1
+  { position: [-6.35, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none" }, // Gaming Sofa Seat 2
+  { position: [-7.55, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+  { position: [-6.65, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+];
+
+// Every single "lounge" sitting spot matches an exact 3D stool, dining chair, or sofa seat with zero overlap!
+const BREAK_SPOTS: Record<AgentActivity, BreakSpotDef[]> = {
+  "Main Game": GAME_SPECTATOR_SLOTS,
   Ngopi: [
-    { position: [-3.4, 3.2, 5.0], floor: 2, rotationY: 0.4, pose: "lounge", prop: "coffee" }, // Stool 1 facing buddy
-    { position: [-4.6, 3.2, 5.0], floor: 2, rotationY: -0.4, pose: "lounge", prop: "coffee" }, // Stool 2 facing buddy
-    { position: [-3.95, 3.2, 4.3], floor: 2, rotationY: 0, pose: "standing", prop: "coffee" }, // Standing coffee storyteller
-    { position: [5.1, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "coffee", watchTv: true }, // Drinking coffee while watching L1 TV
-    { position: [5.1, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "coffee", watchTv: true }, // Drinking coffee while watching L3 TV
+    { position: [-5.05, 3.2, 5.0], floor: 2, rotationY: -0.35, pose: "lounge", prop: "coffee" }, // Barstool 1
+    { position: [-4.35, 3.2, 5.0], floor: 2, rotationY: -0.15, pose: "lounge", prop: "coffee" }, // Barstool 2
+    { position: [-3.65, 3.2, 5.0], floor: 2, rotationY: 0.15, pose: "lounge", prop: "coffee" }, // Barstool 3
+    { position: [-2.95, 3.2, 5.0], floor: 2, rotationY: 0.35, pose: "lounge", prop: "coffee" }, // Barstool 4
+    { position: [-7.3, 3.2, 5.1], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "coffee" }, // L2 Coffee Sofa 1
+    { position: [-6.4, 3.2, 5.1], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "coffee" }, // L2 Coffee Sofa 2
+    { position: [-4.0, 3.2, 4.25], floor: 2, rotationY: 0, pose: "standing", prop: "coffee" }, // Standing Bar Buddy
+    { position: [-2.6, 3.2, 4.6], floor: 2, rotationY: -0.4, pose: "standing", prop: "coffee" },
   ],
   Makan: [
-    { position: [3.9, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Eating + watching L2 Pantry TV
-    { position: [5.3, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Eating + watching L2 Pantry TV
-    { position: [3.9, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 3
-    { position: [5.3, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 4
+    { position: [3.8, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Dining Chair 1 + TV
+    { position: [4.65, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Dining Chair 2 + TV
+    { position: [5.5, 3.2, 5.85], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true }, // Dining Chair 3 + TV
+    { position: [3.8, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 4
+    { position: [4.65, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 5
+    { position: [5.5, 3.2, 4.55], floor: 2, rotationY: 0, pose: "lounge", prop: "food" }, // Dining Chair 6
   ],
   Istirahat: [
-    { position: [3.9, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L1 Sofa Left with Tablet
-    { position: [5.1, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L1 Sofa Right watching TV
-    { position: [3.9, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L3 Sofa Left with Tablet
-    { position: [5.1, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L3 Sofa Right watching TV
+    { position: [3.91, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L1 3-Seater Sofa 1
+    { position: [4.65, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L1 3-Seater Sofa 2
+    { position: [5.39, 0, 5.1], floor: 1, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L1 3-Seater Sofa 3
+    { position: [3.91, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L3 3-Seater Sofa 1
+    { position: [4.65, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none", watchTv: true }, // L3 3-Seater Sofa 2
+    { position: [5.39, 6.4, 5.1], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "coffee", watchTv: true }, // L3 3-Seater Sofa 3
+    { position: [-7.3, 3.2, 5.1], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // L2 Sofa 1
+    { position: [-6.4, 3.2, 5.1], floor: 2, rotationY: Math.PI, pose: "lounge", prop: "none" }, // L2 Sofa 2
   ],
   Ngobrol: [
-    { position: [-1.1, 0, 3.9], floor: 1, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
-    { position: [1.1, 0, 3.9], floor: 1, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
-    { position: [-1.1, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
-    { position: [1.1, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing", prop: "coffee" },
+    { position: [-1.18, 0, 4.1], floor: 1, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.18, 0, 4.1], floor: 1, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
+    { position: [-1.18, 3.2, -1.0], floor: 2, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.18, 3.2, -1.0], floor: 2, rotationY: -Math.PI / 2, pose: "standing", prop: "coffee" },
+    { position: [-1.18, 6.4, 4.2], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "tablet" },
+    { position: [1.18, 6.4, 4.2], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "none" },
   ],
   Jalan: [
-    { position: [-1.12, 0, -2.2], floor: 1, rotationY: 0, pose: "standing", prop: "none" },
-    { position: [1.12, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing", prop: "none" },
-    { position: [-1.12, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing", prop: "tablet" },
+    { position: [-1.18, 0, -2.2], floor: 1, rotationY: 0, pose: "standing", prop: "none" },
+    { position: [1.18, 3.2, 3.2], floor: 2, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-1.18, 6.4, 0.4], floor: 3, rotationY: 0, pose: "standing", prop: "tablet" },
+    { position: [1.18, 0, -2.0], floor: 1, rotationY: Math.PI, pose: "standing", prop: "none" },
+    { position: [-1.18, 3.2, -3.2], floor: 2, rotationY: 0, pose: "standing", prop: "none" },
   ],
   Kerja: [],
 };
+
+function makeSpotKey(floor: number, pos: [number, number, number]): string {
+  return `${floor}:${Math.round(pos[0] * 10)}:${Math.round(pos[2] * 10)}`;
+}
 
 const SMALL_TALK_LINES = [
   "Ada ide hook baru nih?",
@@ -845,26 +882,29 @@ function PlushSofa({
   position,
   rotationY = 0,
   color = "#334155",
+  width = 2.65,
 }: {
   position: [number, number, number];
   rotationY?: number;
   color?: string;
+  width?: number;
 }) {
+  const armOffset = width / 2 - 0.1;
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       {/* Seat base */}
-      <RoundedBox args={[2.3, 0.36, 0.78]} radius={0.06} position={[0, 0.22, 0]} castShadow>
+      <RoundedBox args={[width, 0.36, 0.78]} radius={0.06} position={[0, 0.22, 0]} castShadow>
         <meshStandardMaterial color={color} roughness={0.65} />
       </RoundedBox>
       {/* Backrest (at -Z local so sitting facing +Z or +Z facing -Z matches rotationY=PI) */}
-      <RoundedBox args={[2.3, 0.45, 0.18]} radius={0.05} position={[0, 0.52, -0.3]} castShadow>
+      <RoundedBox args={[width, 0.45, 0.18]} radius={0.05} position={[0, 0.52, -0.3]} castShadow>
         <meshStandardMaterial color={color} roughness={0.65} />
       </RoundedBox>
       {/* Armrests */}
-      <RoundedBox args={[0.16, 0.35, 0.78]} radius={0.04} position={[-1.08, 0.4, 0]}>
+      <RoundedBox args={[0.16, 0.35, 0.78]} radius={0.04} position={[-armOffset, 0.4, 0]}>
         <meshStandardMaterial color={color} roughness={0.65} />
       </RoundedBox>
-      <RoundedBox args={[0.16, 0.35, 0.78]} radius={0.04} position={[1.08, 0.4, 0]}>
+      <RoundedBox args={[0.16, 0.35, 0.78]} radius={0.04} position={[armOffset, 0.4, 0]}>
         <meshStandardMaterial color={color} roughness={0.65} />
       </RoundedBox>
     </group>
@@ -1473,9 +1513,15 @@ function PingPongTable3D({ active }: { active: boolean }) {
   const tRef = useRef(0);
 
   useFrame((_, delta) => {
+    if (!active) {
+      if (ballRef.current) ballRef.current.position.set(0, 0.64, 0);
+      if (paddleLRef.current) paddleLRef.current.position.set(-0.76, 0.72, 0);
+      if (paddleRRef.current) paddleRRef.current.position.set(0.76, 0.72, 0);
+      return;
+    }
     tRef.current += delta;
     const t = tRef.current;
-    const speed = active ? 3.2 : 1.6;
+    const speed = 3.2;
     const phase = t * speed;
     // Oscillate ball smoothly from x=-0.65 to x=+0.65 over the center net
     const x = Math.sin(phase) * 0.65;
@@ -1599,10 +1645,16 @@ function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | nu
 }
 
 function corridorLaneX(x: number): number {
-  return x >= 0 ? 1.15 : -1.15;
+  return x >= 0 ? 1.2 : -1.2;
 }
 
-// Strict non-clipping path through exact room doors and corridor lanes (never through elevator shaft or solid glass!)
+// Physical safety check: elevator shaft box spans x in [-0.95, 0.95], z in [0.65, 2.6]
+function isInsideLiftShaftBox(x: number, z: number): boolean {
+  return Math.abs(x) < 0.98 && z > 0.62 && z < 2.62;
+}
+
+// Strict non-clipping path through exact room doors, front balcony corridor mouth (z=3.85), and corridor lanes
+// Guaranteed NEVER to cut through the central elevator shaft or any glass wall!
 function buildDoorAwarePath(
   fromPos: THREE.Vector3,
   fromFloor: number,
@@ -1616,45 +1668,74 @@ function buildDoorAwarePath(
   const exitX = corridorLaneX(fromPos.x);
   const entryX = corridorLaneX(toPos.x);
 
-  // Step 1: Exit current room through its exact doorway
+  let curLaneX = exitX;
+  let curLaneZ = fromPos.z;
+
+  // Step 1: Exit starting zone safely onto lane curLaneX inside central corridor
   if (fromDoor) {
     const insideX = fromDoor.side === "left" ? -2.25 : 2.25;
-    const outsideX = fromDoor.side === "left" ? -1.12 : 1.12;
     if (fromFloor === 3 && fromPos.x < -4.85 && fromPos.z < -0.65) {
-      // From Ruang Game around CEO box into front Strategi zone
-      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.4), kind: "walk" });
+      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.55), kind: "walk" });
     }
     steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(outsideX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
-  } else if (Math.abs(fromPos.x) < 1.0 && fromPos.z < 2.6 && fromPos.z > 0.6) {
-    // Steer clear of central lift shaft box
+    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
+    curLaneZ = fromDoor.z;
+  } else if (fromPos.z > 3.68) {
+    // Front open balcony -> MUST enter central corridor through corridor mouth (z = 3.85) to clear z=3.7 front glass!
+    if (Math.abs(fromPos.x) > 1.35) {
+      steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 4.25), kind: "walk" });
+    }
+    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 3.85), kind: "walk" });
+    curLaneZ = 3.85;
+  } else if (Math.abs(fromPos.x) < 1.05 && fromPos.z > 0.55 && fromPos.z < 2.7) {
+    // If near central lift door area, step straight forward to safe front hub (z = 2.95) then out to lane
+    steps.push({ pos: new THREE.Vector3(fromPos.x, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
+    curLaneZ = 2.95;
+  } else if (Math.abs(fromPos.x) < 1.1) {
     steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromPos.z), kind: "walk" });
   }
 
-  // Step 2: Cross-floor travel via Lift Door (z = 2.85)
-  if (fromFloor !== toFloor) {
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 2.85), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.85), kind: "board_lift" });
+  // Destination entry Z inside central corridor
+  const destCorridorZ = toDoor
+    ? toDoor.z
+    : toPos.z > 3.68
+      ? 3.85
+      : toPos.z;
 
-    // After exiting lift at z = 2.85 on toFloor, step out to corridor lane before turning
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 2.85), kind: "walk" });
-  } else if (Math.sign(exitX) !== Math.sign(entryX) && fromPos.z < 2.6 && toPos.z < 2.6) {
-    // Crossing left-right corridor on same floor: walk around front of lift shaft (z = 2.85)
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 2.85), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 2.85), kind: "walk" });
+  // Step 2: Cross-floor travel via Lift Door (z = 2.95), or side-switch around Lift Shaft
+  if (fromFloor !== toFloor) {
+    steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95), kind: "board_lift" });
+
+    // After exiting lift at z = 2.95 on toFloor, always step sideways onto safe lane entryX before walking along corridor!
+    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 2.95), kind: "walk" });
+    curLaneX = entryX;
+    curLaneZ = 2.95;
+  } else if (Math.sign(curLaneX) !== Math.sign(entryX)) {
+    // Switching left/right corridor lanes on the same floor:
+    // ONLY cross at z = 0.25 if BOTH ends are behind shaft (z <= 0.45), otherwise ALWAYS go around front hub z = 2.95!
+    const crossZ = curLaneZ <= 0.45 && destCorridorZ <= 0.45 ? 0.25 : 2.95;
+    steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], crossZ), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], crossZ), kind: "walk" });
+    curLaneX = entryX;
   }
 
-  // Step 3: Enter destination room through its exact doorway
+  // Step 3: Enter destination zone along safe lane entryX
   if (toDoor) {
-    const outsideX = toDoor.side === "left" ? -1.12 : 1.12;
     const insideX = toDoor.side === "left" ? -2.25 : 2.25;
-    steps.push({ pos: new THREE.Vector3(outsideX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
+    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
     steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
     if (toFloor === 3 && toPos.x < -4.85 && toPos.z < -0.65) {
-      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.4), kind: "walk" });
+      steps.push({ pos: new THREE.Vector3(-5.8, FLOOR_Y[3], 0.55), kind: "walk" });
     }
-  } else if (toPos.z > 3.7) {
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 4.4), kind: "walk" });
+  } else if (toPos.z > 3.68) {
+    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 3.85), kind: "walk" });
+    if (Math.abs(toPos.x) > 1.35) {
+      steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 4.25), kind: "walk" });
+    }
+  } else {
+    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], toPos.z), kind: "walk" });
   }
 
   steps.push({ pos: toPos.clone(), kind: "walk" });
@@ -1736,7 +1817,7 @@ function OfficeWorldSimulation({
     doorOpen: 0,
   });
 
-  // 1-second deterministic clock: drives 4s conversation rotation & 5s thought expiration
+  // 1-second deterministic clock: drives 4s conversation rotation, 5s thought expiration & 28s pingpong match rotation
   const [secTick, setSecTick] = useState(0);
 
   useEffect(() => {
@@ -1747,19 +1828,116 @@ function OfficeWorldSimulation({
   }, []);
 
   const bubbleTick = Math.floor(secTick / 4);
+  const matchRound = Math.floor(secTick / 28);
 
   const baseAssignments = useMemo(() => {
-    const slotCursor: Record<AgentActivity, number> = {
-      Kerja: 0,
-      Ngobrol: 0,
-      Makan: 0,
-      Ngopi: 0,
-      Istirahat: 0,
-      "Main Game": 0,
-      Jalan: 0,
+    const occupiedKeys = new Set<string>();
+
+    const claimSpot = (
+      pool: BreakSpotDef[],
+      preferredStart = 0
+    ): BreakSpotDef | null => {
+      for (let i = 0; i < pool.length; i++) {
+        const candidate = pool[(preferredStart + i) % pool.length];
+        const key = makeSpotKey(candidate.floor, candidate.position);
+        if (!occupiedKeys.has(key)) {
+          occupiedKeys.add(key);
+          return candidate;
+        }
+      }
+      return null;
     };
 
-    return agents.map((agent) => {
+    const pickUniqueSpareSpot = (floorHint: number, seed: number): BreakSpotDef => {
+      // Fall back to unique unoccupied lounge/corridor standing slot so nobody ever doubles on a chair/sofa
+      const backupPools: BreakSpotDef[] = [
+        ...BREAK_SPOTS.Ngobrol,
+        ...BREAK_SPOTS.Istirahat,
+        ...BREAK_SPOTS.Ngopi,
+        ...BREAK_SPOTS.Jalan,
+      ];
+      const hit = claimSpot(backupPools, seed);
+      if (hit) return hit;
+      const col = seed % 2 === 0 ? -1.2 : 1.2;
+      const zSlot = -3.8 + ((seed % 7) * 1.15);
+      const safeZ = zSlot > 0.5 && zSlot < 2.8 ? 3.2 + (seed % 3) * 0.55 : zSlot;
+      const pos: [number, number, number] = [col, FLOOR_Y[floorHint] ?? 0, safeZ];
+      occupiedKeys.add(makeSpotKey(floorHint, pos));
+      return {
+        position: pos,
+        floor: floorHint,
+        rotationY: col < 0 ? Math.PI / 2 : -Math.PI / 2,
+        pose: "standing",
+        prop: "none",
+      };
+    };
+
+    // 1. Pre-claim all active desk/fixed non-break spots
+    for (const agent of agents) {
+      const workSpot = WORK_SPOTS[agent.id];
+      if (!workSpot) continue;
+      const isWorkingAtDesk =
+        workSpot.pose === "desk" &&
+        (agent.status !== "IDLE" || agent.activity === "Kerja");
+      const isFixedNonGame =
+        agent.id === "tiktok-publisher" ||
+        agent.id === "ceo-orchestrator" ||
+        agent.id === "lobby-admin";
+      if (isWorkingAtDesk || isFixedNonGame) {
+        occupiedKeys.add(makeSpotKey(agent.floor, workSpot.position));
+      }
+    }
+
+    // 2. Partition IDLE "Main Game" candidates into active Pingpong (strictly 2 or 4 = 2v2, NEVER 1!) vs Spectators
+    const gameCandidates = agents.filter(
+      (a) =>
+        a.status === "IDLE" &&
+        a.activity === "Main Game" &&
+        a.id !== "tiktok-publisher" &&
+        a.id !== "ceo-orchestrator" &&
+        a.id !== "lobby-admin"
+    );
+
+    const gameRoleById: Record<
+      string,
+      { role: "player" | "spectator" | "waiting-opponent"; spot: BreakSpotDef }
+    > = {};
+
+    if (gameCandidates.length === 1) {
+      // Never let 1 person play pingpong alone -> wait on Gaming Sofa / spectator spot for an opponent
+      const solo = gameCandidates[0];
+      const waitSpot =
+        claimSpot(GAME_SPECTATOR_SLOTS, 6) ?? pickUniqueSpareSpot(3, 1);
+      gameRoleById[solo.id] = { role: "waiting-opponent", spot: waitSpot };
+    } else if (gameCandidates.length >= 2) {
+      const isDoubles = gameCandidates.length >= 4;
+      const activeSlots = isDoubles ? PINGPONG_2V2_SLOTS : PINGPONG_1V1_SLOTS;
+      const activeCount = activeSlots.length;
+      const offset =
+        gameCandidates.length > activeCount
+          ? (matchRound * 2) % gameCandidates.length
+          : 0;
+
+      const rotated = gameCandidates.map(
+        (_, i) => gameCandidates[(i + offset) % gameCandidates.length]
+      );
+
+      rotated.forEach((cand, idx) => {
+        if (idx < activeCount) {
+          const pSpot = activeSlots[idx];
+          occupiedKeys.add(makeSpotKey(pSpot.floor, pSpot.position));
+          gameRoleById[cand.id] = { role: "player", spot: pSpot };
+        } else {
+          const specSpot =
+            claimSpot(GAME_SPECTATOR_SLOTS, idx - activeCount) ??
+            pickUniqueSpareSpot(3, idx);
+          gameRoleById[cand.id] = { role: "spectator", spot: specSpot };
+        }
+      });
+    }
+
+    // 3. Assign every remaining employee strictly to an unoccupied spot (zero overlap!)
+    return agents.map((agent, agentIdx) => {
       const workSpot = WORK_SPOTS[agent.id] ?? {
         position: [0, 0, 0] as [number, number, number],
         rotationY: 0,
@@ -1768,20 +1946,34 @@ function OfficeWorldSimulation({
         watchTv: false,
       };
 
-      const breakPool = BREAK_SPOTS[agent.activity];
+      const gameAssigned = gameRoleById[agent.id];
+      if (gameAssigned) {
+        return {
+          agent,
+          workSpot,
+          homePos: gameAssigned.spot.position,
+          homeFloor: gameAssigned.spot.floor,
+          homeRotY: gameAssigned.spot.rotationY,
+          homePose: gameAssigned.spot.pose,
+          homeProp: gameAssigned.spot.prop ?? ("none" as HeldPropKind),
+          homeWatchTv: Boolean(gameAssigned.spot.watchTv),
+          gameRole: gameAssigned.role,
+        };
+      }
+
       const useBreakArea =
         agent.status === "IDLE" &&
         agent.id !== "tiktok-publisher" &&
         agent.id !== "ceo-orchestrator" &&
         agent.id !== "lobby-admin" &&
         agent.activity !== "Kerja" &&
-        breakPool.length > 0 &&
+        BREAK_SPOTS[agent.activity].length > 0 &&
         workSpot.pose === "desk";
 
       if (useBreakArea) {
-        const idx = slotCursor[agent.activity] % breakPool.length;
-        slotCursor[agent.activity] += 1;
-        const chosen = breakPool[idx];
+        const chosen =
+          claimSpot(BREAK_SPOTS[agent.activity], agentIdx) ??
+          pickUniqueSpareSpot(agent.floor, agentIdx);
         return {
           agent,
           workSpot,
@@ -1791,6 +1983,7 @@ function OfficeWorldSimulation({
           homePose: chosen.pose,
           homeProp: chosen.prop ?? ("none" as HeldPropKind),
           homeWatchTv: Boolean(chosen.watchTv),
+          gameRole: undefined,
         };
       }
 
@@ -1803,9 +1996,10 @@ function OfficeWorldSimulation({
         homePose: workSpot.pose,
         homeProp: workSpot.prop ?? ("none" as HeldPropKind),
         homeWatchTv: Boolean(workSpot.watchTv),
+        gameRole: undefined,
       };
     });
-  }, [agents]);
+  }, [agents, matchRound]);
 
   function scheduleMove(
     roam: RoamState,
@@ -2009,9 +2203,24 @@ function OfficeWorldSimulation({
           const otherFloors = [1, 2, 3].filter((f) => f !== roam.currentFloor);
           const nextFloor =
             otherFloors[Math.floor(Math.random() * otherFloors.length)];
-          const spotsOnFloor = Object.values(BREAK_SPOTS)
-            .flat()
-            .filter((s) => s.floor === nextFloor);
+          // Only pick non-game lounge/chat spots that NO other agent is occupying right now!
+          const spotsOnFloor = [
+            ...BREAK_SPOTS.Ngopi,
+            ...BREAK_SPOTS.Makan,
+            ...BREAK_SPOTS.Istirahat,
+            ...BREAK_SPOTS.Ngobrol,
+          ].filter((s) => {
+            if (s.floor !== nextFloor) return false;
+            return !Object.values(roamMapRef.current).some(
+              (other) =>
+                other !== roam &&
+                other.finalFloor === nextFloor &&
+                Math.hypot(
+                  other.finalPos.x - s.position[0],
+                  other.finalPos.z - s.position[2]
+                ) < 0.7
+            );
+          });
           if (spotsOnFloor.length > 0) {
             const dest =
               spotsOnFloor[Math.floor(Math.random() * spotsOnFloor.length)];
@@ -2030,21 +2239,30 @@ function OfficeWorldSimulation({
           item.agent.activity === "Ngobrol"
         ) {
           const flY = FLOOR_Y[roam.currentFloor];
-          scheduleMove(
-            roam,
-            [
-              Math.random() > 0.5 ? 1.12 : -1.12,
-              flY,
-              -2.2 + Math.random() * 7.2,
-            ],
-            roam.currentFloor,
-            Math.random() * Math.PI * 2,
-            "standing",
-            item.agent.activity === "Ngobrol" && Math.random() > 0.5
-              ? "tablet"
-              : "none",
-            false
+          const laneX = Math.random() > 0.5 ? 1.2 : -1.2;
+          const randZ =
+            Math.random() > 0.5
+              ? -2.2 + Math.random() * 2.4
+              : 3.1 + Math.random() * 3.0;
+          const spotTaken = Object.values(roamMapRef.current).some(
+            (other) =>
+              other !== roam &&
+              other.finalFloor === roam.currentFloor &&
+              Math.hypot(other.finalPos.x - laneX, other.finalPos.z - randZ) < 0.7
           );
+          if (!spotTaken) {
+            scheduleMove(
+              roam,
+              [laneX, flY, randZ],
+              roam.currentFloor,
+              Math.random() * Math.PI * 2,
+              "standing",
+              item.agent.activity === "Ngobrol" && Math.random() > 0.5
+                ? "tablet"
+                : "none",
+              false
+            );
+          }
         }
       }
 
@@ -2077,6 +2295,13 @@ function OfficeWorldSimulation({
           }
 
           const arrived = moveToward(roam.pos, nextWp.pos, WALK_SPEED * dt);
+          // Physical anti-clipping guard: walking pedestrians can NEVER enter the elevator shaft glass!
+          if (
+            nextWp.kind !== "board_lift" &&
+            isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
+          ) {
+            roam.pos.x = roam.pos.x >= 0 ? 1.15 : -1.15;
+          }
           if (arrived) {
             roam.waypoints.shift();
             if (nextWp.kind === "board_lift") {
@@ -2161,7 +2386,7 @@ function OfficeWorldSimulation({
           roam.phase = "EXITING_LIFT";
         }
       } else if (roam.phase === "EXITING_LIFT") {
-        const doorOutside = new THREE.Vector3(0, FLOOR_Y[roam.finalFloor], 2.85);
+        const doorOutside = new THREE.Vector3(0, FLOOR_Y[roam.finalFloor], 2.95);
         walkingNow = true;
         roam.stridePhase += dt * 5.2;
         roam.rotY = 0;
@@ -2249,7 +2474,8 @@ function OfficeWorldSimulation({
   // Thoughts ("memikirkan sesuatu") vanish automatically after 5 seconds!
   function computeSpeechAndThought(
     agent: AgentRecord,
-    idx: number
+    idx: number,
+    gameRole?: "player" | "spectator" | "waiting-opponent"
   ): { speechText?: string; thoughtText?: string } {
     if (agent.status === "WAITING_APPROVAL") {
       return { speechText: "Mohon ACC Bos Dyan!" };
@@ -2275,6 +2501,19 @@ function OfficeWorldSimulation({
         };
       }
       if (agent.activity === "Main Game") {
+        if (gameRole === "waiting-opponent") {
+          return { speechText: "Nunggu lawan main pingpong nih!" };
+        }
+        if (gameRole === "spectator") {
+          const watchLines = [
+            "Nonton dulu, gantian match berikutnya!",
+            "Mantap rally-nya! Habis ini giliranku",
+            "Ayo smash! Kita tunggu di pinggir meja",
+          ];
+          return {
+            speechText: watchLines[(idx + bubbleTick) % watchLines.length],
+          };
+        }
         return {
           speechText:
             GAMING_BANTER_LINES[
@@ -2447,7 +2686,11 @@ function OfficeWorldSimulation({
           workSpot.pose === "desk" &&
           (agent.status === "WORKING" || agent.activity === "Kerja");
 
-        const { speechText, thoughtText } = computeSpeechAndThought(agent, idx);
+        const { speechText, thoughtText } = computeSpeechAndThought(
+          agent,
+          idx,
+          item.gameRole
+        );
 
         return (
           <group key={agent.id}>
@@ -2684,8 +2927,8 @@ function OfficeBuilding3D({
           />
         </mesh>
       ))}
-      {/* Gaming Sofa at [-6.8, 6.4, 0.3] */}
-      <PlushSofa position={[-6.8, 6.4, 0.3]} rotationY={Math.PI} color="#581c87" />
+      {/* 2-Seater Gaming Sofa at [-6.8, 6.4, 0.3] */}
+      <PlushSofa position={[-6.8, 6.4, 0.3]} rotationY={Math.PI} color="#581c87" width={2.15} />
       <TextPillBillboard
         text="Ruang Game"
         position={[-6.6, 8.95, -2.8]}
@@ -2766,9 +3009,9 @@ function OfficeBuilding3D({
         borderColor="#10b981"
         onClick={() => onSelectRoom("Studio Suara")}
       />
-      {/* L3 Front-Right Waiting Sofa at [4.5, 6.4, 5.1] + Lounge TV Display */}
-      <PlushSofa position={[4.5, 6.4, 5.1]} rotationY={Math.PI} color="#334155" />
-      <WallTvDisplay position={[4.5, 7.95, 3.74]} kind="pantry-news" tick={tvTick} />
+      {/* L3 Front-Right 3-Seater Waiting Sofa at [4.65, 6.4, 5.1] + Lounge TV Display */}
+      <PlushSofa position={[4.65, 6.4, 5.1]} rotationY={Math.PI} color="#334155" width={2.65} />
+      <WallTvDisplay position={[4.65, 7.95, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* LANTAI 2 (y = 3.2) */}
       <FloorDeck
@@ -2842,23 +3085,28 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("Studio Motion")}
       />
 
-      {/* L2 Coffee Bar + 2 Bar Stools (Left Front) */}
+      {/* L2 Coffee Bar + 4 Bar Stools + 2-Seater Coffee Sofa (Left Front) */}
       <mesh position={[-4.0, 3.6, 5.85]} castShadow>
-        <boxGeometry args={[2.4, 0.8, 0.65]} />
+        <boxGeometry args={[2.9, 0.8, 0.65]} />
         <meshStandardMaterial color="#78350f" roughness={0.55} />
       </mesh>
-      <BarStoolMesh position={[-3.4, 3.2, 5.0]} />
-      <BarStoolMesh position={[-4.6, 3.2, 5.0]} />
+      <BarStoolMesh position={[-5.05, 3.2, 5.0]} />
+      <BarStoolMesh position={[-4.35, 3.2, 5.0]} />
+      <BarStoolMesh position={[-3.65, 3.2, 5.0]} />
+      <BarStoolMesh position={[-2.95, 3.2, 5.0]} />
+      <PlushSofa position={[-6.85, 3.2, 5.1]} rotationY={Math.PI} color="#78350f" width={2.15} />
 
-      {/* L2 Dining Table + 4 Chairs (Right Front) */}
-      <mesh position={[4.6, 3.56, 5.2]} castShadow>
-        <boxGeometry args={[2.2, 0.68, 0.85]} />
+      {/* L2 Dining Table + 6 Chairs (Right Front) */}
+      <mesh position={[4.65, 3.56, 5.2]} castShadow>
+        <boxGeometry args={[2.7, 0.68, 0.85]} />
         <meshStandardMaterial color="#92400e" roughness={0.55} />
       </mesh>
-      <OfficeChairMesh position={[3.9, 3.2, 4.55]} rotationY={0} />
-      <OfficeChairMesh position={[5.3, 3.2, 4.55]} rotationY={0} />
-      <OfficeChairMesh position={[3.9, 3.2, 5.85]} rotationY={Math.PI} />
-      <OfficeChairMesh position={[5.3, 3.2, 5.85]} rotationY={Math.PI} />
+      <OfficeChairMesh position={[3.8, 3.2, 4.55]} rotationY={0} />
+      <OfficeChairMesh position={[4.65, 3.2, 4.55]} rotationY={0} />
+      <OfficeChairMesh position={[5.5, 3.2, 4.55]} rotationY={0} />
+      <OfficeChairMesh position={[3.8, 3.2, 5.85]} rotationY={Math.PI} />
+      <OfficeChairMesh position={[4.65, 3.2, 5.85]} rotationY={Math.PI} />
+      <OfficeChairMesh position={[5.5, 3.2, 5.85]} rotationY={Math.PI} />
       <TextPillBillboard
         text="Pantry & Istirahat"
         position={[-4.0, 4.9, 5.2]}
@@ -2942,9 +3190,9 @@ function OfficeBuilding3D({
         onClick={() => onSelectRoom("SEO, Naskah & QC")}
       />
 
-      {/* L1 Front-Right Waiting Sofa at [4.5, 0, 5.1] + Lounge TV Display */}
-      <PlushSofa position={[4.5, 0, 5.1]} rotationY={Math.PI} color="#334155" />
-      <WallTvDisplay position={[4.5, 1.55, 3.74]} kind="pantry-news" tick={tvTick} />
+      {/* L1 Front-Right 3-Seater Waiting Sofa at [4.65, 0, 5.1] + Lounge TV Display */}
+      <PlushSofa position={[4.65, 0, 5.1]} rotationY={Math.PI} color="#334155" width={2.65} />
+      <WallTvDisplay position={[4.65, 1.55, 3.74]} kind="pantry-news" tick={tvTick} />
 
       {/* L1 Lobby Reception Desk */}
       <RoundedBox
@@ -2980,7 +3228,15 @@ export default function OfficeScene({
   onSelectPreset,
 }: OfficeSceneProps) {
   const hasActivePingPong = useMemo(
-    () => agents.some((a) => a.activity === "Main Game"),
+    () =>
+      agents.filter(
+        (a) =>
+          a.status === "IDLE" &&
+          a.activity === "Main Game" &&
+          a.id !== "tiktok-publisher" &&
+          a.id !== "ceo-orchestrator" &&
+          a.id !== "lobby-admin"
+      ).length >= 2,
     [agents]
   );
 
