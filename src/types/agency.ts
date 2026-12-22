@@ -9,6 +9,12 @@ export type AgentActivity =
   | "Main Game"
   | "Jalan";
 
+export type AgentGender = "male" | "female";
+
+export type AgentHairStyle = "short" | "ponytail" | "long" | "hijab" | "bun";
+
+export type AgentAccessory = "none" | "headset" | "cap";
+
 export type ProjectStatus =
   | "ANALYZING"
   | "IDEA_REVIEW"
@@ -91,6 +97,12 @@ export interface AgentRecord {
   status: AgentStatus;
   activity: AgentActivity;
   currentTask: string;
+  gender: AgentGender;
+  hairStyle: AgentHairStyle;
+  hasGlasses: boolean;
+  hasIdCard: boolean;
+  accessory: AgentAccessory;
+  shirtColor: string;
   systemPrompt: string;
 }
 

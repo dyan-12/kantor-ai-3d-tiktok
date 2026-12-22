@@ -8,6 +8,7 @@ import {
   Loader2,
   MessageSquare,
   Send,
+  UserCog,
   Users,
 } from "lucide-react";
 import type {
@@ -26,6 +27,7 @@ interface TeamMonitorPanelProps {
   highlightedActivity: AgentActivity | "ALL";
   onSelectActivity: (act: AgentActivity | "ALL") => void;
   onSelectAgent: (agent: AgentRecord) => void;
+  onEditCharacter: (agent: AgentRecord) => void;
   onSendOwnerChat: (payload: {
     projectId: string;
     toAgent: string;
@@ -155,6 +157,7 @@ export function TeamMonitorPanel({
   highlightedActivity,
   onSelectActivity,
   onSelectAgent,
+  onEditCharacter,
   onSendOwnerChat,
 }: TeamMonitorPanelProps) {
   const [floorFilter, setFloorFilter] = useState<"ALL" | 1 | 2 | 3>("ALL");
@@ -444,12 +447,33 @@ export function TeamMonitorPanel({
                     </div>
                   </div>
 
-                  <p className="mt-1 text-[11px] leading-snug text-slate-300">
-                    <span className="text-slate-500">
-                      {agent.division} ({agent.room}):
-                    </span>{" "}
-                    {agent.currentTask}
-                  </p>
+                  <div className="mt-1 flex w-full items-start justify-between gap-2">
+                    <p className="text-[11px] leading-snug text-slate-300">
+                      <span className="text-slate-500">
+                        {agent.division} ({agent.room}):
+                      </span>{" "}
+                      {agent.currentTask}
+                    </p>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditCharacter(agent);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onEditCharacter(agent);
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-violet-300 hover:border-violet-500 hover:bg-violet-950/50"
+                    >
+                      <UserCog className="h-3 w-3" />
+                      <span>Edit</span>
+                    </span>
+                  </div>
                 </button>
               );
             })}

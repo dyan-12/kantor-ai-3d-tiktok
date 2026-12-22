@@ -46,8 +46,8 @@ async function createDemoWebmBlob(): Promise<Blob> {
     ctx.fillRect(24, 90, Math.round(312 * progress), 10);
 
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 24px sans-serif";
-    ctx.fillText("KANTOR AI 3D", 28, 165);
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("AGEN AI BG DYAN", 28, 165);
     ctx.font = "16px sans-serif";
     ctx.fillStyle = "#94a3b8";
     ctx.fillText("Raw Clip Sample (9:16)", 28, 196);

@@ -1,12 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Bot,
   Box,
-  Building2,
   ClipboardCheck,
   Database,
   FileText,
@@ -22,11 +22,15 @@ import {
   Send,
   Trash2,
   Unlock,
+  UserCog,
 } from "lucide-react";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import type {
   AgencySnapshot,
+  AgentAccessory,
   AgentActivity,
+  AgentGender,
+  AgentHairStyle,
   AgentRecord,
   OfficeMemoRecord,
   ProjectStatus,
@@ -35,6 +39,7 @@ import type {
 import type { CameraPreset } from "./office-3d/OfficeScene";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
+import { CharacterEditorModal } from "./CharacterEditorModal";
 import { NewProjectModal } from "./NewProjectModal";
 import { TeamMonitorPanel } from "./TeamMonitorPanel";
 
@@ -90,6 +95,7 @@ export function AgencyWorkspace() {
   // Modals & Mobile Tabs & Overflow menu
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<"3d" | "reports" | "team">("3d");
 
@@ -573,6 +579,38 @@ export function AgencyWorkspace() {
     await fetchSnapshot(false);
   }
 
+  async function handleSaveCharacter(
+    agentId: string,
+    payload: {
+      name: string;
+      gender: AgentGender;
+      hairStyle: AgentHairStyle;
+      hasGlasses: boolean;
+      hasIdCard: boolean;
+      accessory: AgentAccessory;
+      shirtColor: string;
+    }
+  ) {
+    const res = await fetch("/api/agents", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: agentId, ...payload }),
+    });
+    const data = (await res.json()) as {
+      agent?: AgentRecord;
+      error?: string;
+    };
+    if (!res.ok || !data.agent) {
+      throw new Error(data.error || "Gagal menyimpan karakter karyawan.");
+    }
+    setSelectedAgent(data.agent);
+    await fetchSnapshot(false);
+    setToast({
+      type: "success",
+      text: `Karakter ${data.agent.name} diperbarui dan tersimpan ke database!`,
+    });
+  }
+
   const latestMemo: OfficeMemoRecord | null = snapshot?.memos[0] ?? null;
 
   return (
@@ -581,12 +619,18 @@ export function AgencyWorkspace() {
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30 sm:h-10 sm:w-10">
-              <Building2 className="h-5 w-5" />
+            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-slate-200 sm:h-10 sm:w-10">
+              <Image
+                src="/logo-agen.jpg"
+                alt="Logo Agen AI Bg Dyan"
+                fill
+                sizes="40px"
+                className="object-cover"
+              />
             </div>
             <div>
               <h1 className="text-sm font-semibold tracking-tight text-slate-100 sm:text-base">
-                Kantor AI 3D — Agensi Konten TikTok
+                Agen AI Bg Dyan
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1">
@@ -837,11 +881,11 @@ export function AgencyWorkspace() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-100">
-                    Kantor AI 3D Koridor Tengah (3 Lantai)
+                    Kantor 3D Agen AI Bg Dyan (3 Lantai)
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    Posisi duduk hadap kanan-kiri &amp; depan-belakang &bull; Lift
-                    kaca tengah &bull; Ruang Game, Pantry &amp; Istirahat
+                    Ruang CEO Privasi &bull; Lift otomatis saat ada yang naik/turun
+                    &bull; Monitor menyala saat bekerja
                   </p>
                 </div>
 
@@ -927,9 +971,19 @@ export function AgencyWorkspace() {
                         L{selectedAgent.floor} &bull; {selectedAgent.division}
                       </span>
                     </div>
-                    <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
-                      {selectedAgent.activity} &bull; {selectedAgent.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                        {selectedAgent.activity} &bull; {selectedAgent.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAgent(selectedAgent)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/50 px-2.5 py-1 text-[11px] font-semibold text-violet-200 transition-colors hover:bg-violet-900/60"
+                      >
+                        <UserCog className="h-3.5 w-3.5" />
+                        <span>Edit Karakter</span>
+                      </button>
+                    </div>
                   </div>
                   <p className="mt-1.5 text-xs text-emerald-300">
                     Sedang sibuk: {selectedAgent.currentTask}
@@ -949,6 +1003,7 @@ export function AgencyWorkspace() {
                 highlightedActivity={highlightedActivity}
                 onSelectActivity={setHighlightedActivity}
                 onSelectAgent={(agent) => setSelectedAgent(agent)}
+                onEditCharacter={(agent) => setEditingAgent(agent)}
                 onSendOwnerChat={handleSendOwnerChat}
               />
             </div>
@@ -1147,6 +1202,15 @@ export function AgencyWorkspace() {
           open={newProjectModalOpen}
           onClose={() => setNewProjectModalOpen(false)}
           onSubmitBrief={handleCreateAndRunBrief}
+        />
+      )}
+
+      {editingAgent && (
+        <CharacterEditorModal
+          key={editingAgent.id}
+          agent={editingAgent}
+          onClose={() => setEditingAgent(null)}
+          onSave={handleSaveCharacter}
         />
       )}
     </div>

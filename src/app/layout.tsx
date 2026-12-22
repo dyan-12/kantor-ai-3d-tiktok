@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kantor AI 3D — Agensi Konten TikTok",
+  title: "Agen AI Bg Dyan",
   description:
-    "Kantor virtual 3D isometrik 3 lantai (19 karyawan AI) untuk produksi konten TikTok dengan Gemini Multimodal, FFmpeg, PostgreSQL Neon, dan persetujuan mutlak Human-in-the-Loop.",
+    "Agen AI Bg Dyan — Kantor 3D interaktif 3 lantai (31 karyawan AI) untuk produksi konten TikTok dengan Gemini Multimodal, Ruang CEO Privasi, dan persetujuan mutlak Owner.",
 };
 
 export default function RootLayout({

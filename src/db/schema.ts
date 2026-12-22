@@ -1,6 +1,9 @@
-import { integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import type {
+  AgentAccessory,
   AgentActivity,
+  AgentGender,
+  AgentHairStyle,
   AgentStatus,
   GeminiAnalysisPayload,
   ProjectStatus,
@@ -18,6 +21,12 @@ export const agents = pgTable("agents", {
   currentTask: text("current_task")
     .notNull()
     .default("Siap menerima instruksi proyek baru"),
+  gender: text("gender").$type<AgentGender>().notNull().default("male"),
+  hairStyle: text("hair_style").$type<AgentHairStyle>().notNull().default("short"),
+  hasGlasses: boolean("has_glasses").notNull().default(false),
+  hasIdCard: boolean("has_id_card").notNull().default(true),
+  accessory: text("accessory").$type<AgentAccessory>().notNull().default("none"),
+  shirtColor: text("shirt_color").notNull().default("#334155"),
   systemPrompt: text("system_prompt").notNull(),
 });
 

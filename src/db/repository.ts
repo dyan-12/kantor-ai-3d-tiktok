@@ -5,7 +5,10 @@ import { getNeonDb, isNeonConfigured } from "./index";
 import { agents, officeMemos, videoProjects } from "./schema";
 import { DEFAULT_AGENTS } from "./seed";
 import type {
+  AgentAccessory,
   AgentActivity,
+  AgentGender,
+  AgentHairStyle,
   AgentRecord,
   AgentStatus,
   GeminiAnalysisPayload,
@@ -56,6 +59,12 @@ async function readLocalStore(): Promise<LocalStoreData> {
         room: def.room,
         activity: prev.activity ?? def.activity,
         currentTask: prev.currentTask ?? def.currentTask,
+        gender: prev.gender ?? def.gender,
+        hairStyle: prev.hairStyle ?? def.hairStyle,
+        hasGlasses: typeof prev.hasGlasses === "boolean" ? prev.hasGlasses : def.hasGlasses,
+        hasIdCard: typeof prev.hasIdCard === "boolean" ? prev.hasIdCard : def.hasIdCard,
+        accessory: prev.accessory ?? def.accessory,
+        shirtColor: prev.shirtColor ?? def.shirtColor,
       };
     });
     return {
@@ -150,31 +159,41 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
       .insert(agents)
       .values(missing)
       .onConflictDoNothing({ target: agents.id });
-
-    for (const def of DEFAULT_AGENTS) {
-      const cur = existingMap.get(def.id);
-      if (
-        cur &&
-        (cur.floor !== def.floor ||
-          cur.room !== def.room ||
-          cur.division !== def.division)
-      ) {
-        await db
-          .update(agents)
-          .set({
-            floor: def.floor,
-            room: def.room,
-            division: def.division,
-            role: def.id === "tiktok-publisher" ? cur.role : def.role,
-          })
-          .where(eq(agents.id, def.id));
-      }
-    }
-
-    return db.select().from(agents);
   }
 
-  return existing;
+  // Upgrade default appearance/room fields for rows that still hold generic DB column defaults
+  for (const def of DEFAULT_AGENTS) {
+    const cur = existingMap.get(def.id);
+    if (!cur) continue;
+    const needsUpgrade =
+      cur.floor !== def.floor ||
+      cur.room !== def.room ||
+      cur.division !== def.division ||
+      cur.shirtColor === "#334155";
+    if (needsUpgrade) {
+      await db
+        .update(agents)
+        .set({
+          floor: def.floor,
+          room: def.room,
+          division: def.division,
+          role: def.id === "tiktok-publisher" ? cur.role : def.role,
+          ...(cur.shirtColor === "#334155"
+            ? {
+                gender: def.gender,
+                hairStyle: def.hairStyle,
+                hasGlasses: def.hasGlasses,
+                hasIdCard: def.hasIdCard,
+                accessory: def.accessory,
+                shirtColor: def.shirtColor,
+              }
+            : {}),
+        })
+        .where(eq(agents.id, def.id));
+    }
+  }
+
+  return db.select().from(agents);
 }
 
 export async function listAgents(): Promise<AgentRecord[]> {
@@ -186,10 +205,17 @@ export async function listAgents(): Promise<AgentRecord[]> {
 export async function updateAgentState(
   agentId: string,
   patch: Partial<{
+    name: string;
     status: AgentStatus;
     activity: AgentActivity;
     currentTask: string;
     role: string;
+    gender: AgentGender;
+    hairStyle: AgentHairStyle;
+    hasGlasses: boolean;
+    hasIdCard: boolean;
+    accessory: AgentAccessory;
+    shirtColor: string;
   }>
 ): Promise<AgentRecord | null> {
   const db = getNeonDb();
@@ -198,10 +224,17 @@ export async function updateAgentState(
       const store = await readLocalStore();
       const target = store.agents.find((a) => a.id === agentId);
       if (!target) return null;
+      if (patch.name) target.name = patch.name;
       if (patch.status) target.status = patch.status;
       if (patch.activity) target.activity = patch.activity;
       if (patch.currentTask) target.currentTask = patch.currentTask;
       if (patch.role) target.role = patch.role;
+      if (patch.gender) target.gender = patch.gender;
+      if (patch.hairStyle) target.hairStyle = patch.hairStyle;
+      if (typeof patch.hasGlasses === "boolean") target.hasGlasses = patch.hasGlasses;
+      if (typeof patch.hasIdCard === "boolean") target.hasIdCard = patch.hasIdCard;
+      if (patch.accessory) target.accessory = patch.accessory;
+      if (patch.shirtColor) target.shirtColor = patch.shirtColor;
       await writeLocalStore(store);
       return target;
     });
@@ -251,7 +284,25 @@ export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
   if (!db) {
     return withLocalLock(async () => {
       const store = await readLocalStore();
-      store.agents = structuredClone(DEFAULT_AGENTS);
+      const byId = new Map(store.agents.map((a) => [a.id, a]));
+      store.agents = DEFAULT_AGENTS.map((def) => {
+        const cur = byId.get(def.id);
+        return {
+          ...def,
+          // Preserve Owner's custom character look & name across job resets
+          ...(cur
+            ? {
+                name: cur.name,
+                gender: cur.gender,
+                hairStyle: cur.hairStyle,
+                hasGlasses: cur.hasGlasses,
+                hasIdCard: cur.hasIdCard,
+                accessory: cur.accessory,
+                shirtColor: cur.shirtColor,
+              }
+            : {}),
+        };
+      });
       await writeLocalStore(store);
       return store.agents;
     });
