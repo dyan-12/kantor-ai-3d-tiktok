@@ -1801,40 +1801,39 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
   return boxes;
 })();
 
-// Push a walking employee gently out of distant furniture (skipping own start/destination seats)
+// Physical core furniture push-out only when deeply inside an obstacle core (A* already avoids all edges cleanly)
 function resolveFloorObstacles(
   floor: number,
   pos: THREE.Vector3,
   destPos: THREE.Vector3
 ) {
-  if (Math.hypot(pos.x - destPos.x, pos.z - destPos.z) < 0.88) return;
+  if (Math.hypot(pos.x - destPos.x, pos.z - destPos.z) < 0.82) return;
   for (const box of FLOOR_OBSTACLES) {
     if (box.floor !== floor) continue;
-    if (
-      pos.x > box.minX &&
-      pos.x < box.maxX &&
-      pos.z > box.minZ &&
-      pos.z < box.maxZ
-    ) {
-      const dLeft = Math.abs(pos.x - box.minX);
-      const dRight = Math.abs(box.maxX - pos.x);
-      const dTop = Math.abs(pos.z - box.minZ);
-      const dBottom = Math.abs(box.maxZ - pos.z);
+    const minX = box.minX + 0.14;
+    const maxX = box.maxX - 0.14;
+    const minZ = box.minZ + 0.14;
+    const maxZ = box.maxZ - 0.14;
+    if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+      const dLeft = Math.abs(pos.x - minX);
+      const dRight = Math.abs(maxX - pos.x);
+      const dTop = Math.abs(pos.z - minZ);
+      const dBottom = Math.abs(maxZ - pos.z);
       const minD = Math.min(dLeft, dRight, dTop, dBottom);
-      if (minD === dLeft) pos.x = box.minX - 0.02;
-      else if (minD === dRight) pos.x = box.maxX + 0.02;
-      else if (minD === dTop) pos.z = box.minZ - 0.02;
-      else pos.z = box.maxZ + 0.02;
+      if (minD === dLeft) pos.x = minX - 0.02;
+      else if (minD === dRight) pos.x = maxX + 0.02;
+      else if (minD === dTop) pos.z = minZ - 0.02;
+      else pos.z = maxZ + 0.02;
     }
   }
 }
 
-// Fast 0.5m-resolution 2D A* pathfinder per floor so characters ALWAYS walk around chairs, sofas, desks, tables, walls & lift shaft
-const GRID_STEP = 0.5;
+// High-precision 0.25m 2D A* navmap per floor: leaves corridor lanes x=±1.25 and every doorway 100% open!
+const GRID_STEP = 0.25;
 const GRID_MIN_X = -8.0;
 const GRID_MIN_Z = -6.25;
-const GRID_W = 33; // [-8.0 .. +8.0]
-const GRID_H = 26; // [-6.25 .. +6.25]
+const GRID_W = 65; // [-8.0 .. +8.0]
+const GRID_H = 51; // [-6.25 .. +6.25]
 
 const FLOOR_NAVMAPS: Record<
   number,
@@ -1852,38 +1851,38 @@ const FLOOR_NAVMAPS: Record<
         const x = GRID_MIN_X + gx * GRID_STEP;
         const idx = gz * GRID_W + gx;
 
-        // 1. Central elevator shaft
-        if (Math.abs(x) <= 1.08 && z >= 0.55 && z <= 2.65) {
+        // 1. Central elevator shaft box (x in [-0.96..0.96], z in [0.65..2.6]): leaves x=±1.25 lanes clear!
+        if (Math.abs(x) <= 0.96 && z >= 0.65 && z <= 2.6) {
           walls[idx] = 1;
           continue;
         }
-        // 2. Corridor glass partitions with doorway cutouts
-        if ((Math.abs(x + 1.6) < 0.34 || Math.abs(x - 1.6) < 0.34) && z <= 3.7) {
+        // 2. Corridor glass partitions at x = ±1.6 (z <= 3.7), open ONLY at exact room doorways
+        if ((Math.abs(x + 1.6) <= 0.18 || Math.abs(x - 1.6) <= 0.18) && z <= 3.72) {
           const side = x < 0 ? "left" : "right";
           const inDoorway = doors.some(
-            (d) => d.side === side && Math.abs(z - d.z) <= 0.62
+            (d) => d.side === side && Math.abs(z - d.z) <= 0.52
           );
           if (!inDoorway) {
             walls[idx] = 1;
             continue;
           }
         }
-        // 3. Front balcony glass dividers (open mouth |x| <= 1.45)
-        if (Math.abs(z - 3.7) < 0.34 && Math.abs(x) > 1.45) {
+        // 3. Front balcony glass dividers at z = 3.7 (open corridor mouth |x| <= 1.4)
+        if (Math.abs(z - 3.7) <= 0.18 && Math.abs(x) > 1.42) {
           walls[idx] = 1;
           continue;
         }
-        // 4. L3 CEO Privacy walls & Karaoke glass divider (keeping x=-5.0 aisle beside Pingpong clear!)
+        // 4. L3 CEO Privacy box & Karaoke glass divider
         if (fl === 3) {
-          if (x >= -4.82 && x <= -4.35 && z <= -0.45) {
+          if (x >= -4.88 && x <= -4.62 && z <= -0.5) {
             walls[idx] = 1;
             continue;
           }
-          if (Math.abs(z + 0.65) < 0.32 && x >= -4.95 && x <= -1.4) {
+          if (Math.abs(z + 0.65) <= 0.18 && x >= -4.88 && x <= -1.42) {
             walls[idx] = 1;
             continue;
           }
-          if (Math.abs(z + 2.1) < 0.32 && x >= 1.4) {
+          if (Math.abs(z + 2.1) <= 0.18 && x >= 1.42) {
             walls[idx] = 1;
             continue;
           }
@@ -1893,10 +1892,10 @@ const FLOOR_NAVMAPS: Record<
         for (const box of FLOOR_OBSTACLES) {
           if (box.floor !== fl) continue;
           if (
-            x >= box.minX - 0.1 &&
-            x <= box.maxX + 0.1 &&
-            z >= box.minZ - 0.1 &&
-            z <= box.maxZ + 0.1
+            x >= box.minX - 0.06 &&
+            x <= box.maxX + 0.06 &&
+            z >= box.minZ - 0.06 &&
+            z <= box.maxZ + 0.06
           ) {
             furniture[idx] = 1;
             break;
@@ -1922,22 +1921,49 @@ function findObstacleFreeFloorPath(
   const y = FLOOR_Y[floor];
   const clampX = (gx: number) => Math.max(0, Math.min(GRID_W - 1, gx));
   const clampZ = (gz: number) => Math.max(0, Math.min(GRID_H - 1, gz));
-  const sx = clampX(Math.round((fromX - GRID_MIN_X) / GRID_STEP));
-  const sz = clampZ(Math.round((fromZ - GRID_MIN_Z) / GRID_STEP));
-  const tx = clampX(Math.round((toX - GRID_MIN_X) / GRID_STEP));
-  const tz = clampZ(Math.round((toZ - GRID_MIN_Z) / GRID_STEP));
+  const rawSx = clampX(Math.round((fromX - GRID_MIN_X) / GRID_STEP));
+  const rawSz = clampZ(Math.round((fromZ - GRID_MIN_Z) / GRID_STEP));
+  const rawTx = clampX(Math.round((toX - GRID_MIN_X) / GRID_STEP));
+  const rawTz = clampZ(Math.round((toZ - GRID_MIN_Z) / GRID_STEP));
 
   const isBlocked = (gx: number, gz: number): boolean => {
     const idx = gz * GRID_W + gx;
+    // Walls & elevator shaft glass are NEVER bypassed
     if (nav.walls[idx]) return true;
     if (!nav.furniture[idx]) return false;
     const wx = GRID_MIN_X + gx * GRID_STEP;
     const wz = GRID_MIN_Z + gz * GRID_STEP;
-    // Allow stepping right out of start seat OR into target seat, never through other chairs/sofas/tables!
-    if (Math.hypot(wx - fromX, wz - fromZ) < 0.72) return false;
-    if (Math.hypot(wx - toX, wz - toZ) < 0.85) return false;
+    // Only allow stepping straight out of start seat OR into target seat
+    if (Math.hypot(wx - fromX, wz - fromZ) < 0.62) return false;
+    if (Math.hypot(wx - toX, wz - toZ) < 0.68) return false;
     return true;
   };
+
+  const snapOpen = (rx: number, rz: number): [number, number] => {
+    if (!isBlocked(rx, rz)) return [rx, rz];
+    for (let rad = 1; rad <= 4; rad++) {
+      let best: [number, number] | null = null;
+      let bestDist = 1e9;
+      for (let dz = -rad; dz <= rad; dz++) {
+        for (let dx = -rad; dx <= rad; dx++) {
+          const cx = clampX(rx + dx);
+          const cz = clampZ(rz + dz);
+          if (!isBlocked(cx, cz)) {
+            const d = dx * dx + dz * dz;
+            if (d < bestDist) {
+              bestDist = d;
+              best = [cx, cz];
+            }
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return [rx, rz];
+  };
+
+  const [sx, sz] = snapOpen(rawSx, rawSz);
+  const [tx, tz] = snapOpen(rawTx, rawTz);
 
   const total = GRID_W * GRID_H;
   const gScore = new Float32Array(total).fill(1e9);
@@ -1988,7 +2014,6 @@ function findObstacleFreeFloorPath(
       if (nx < 0 || nx >= GRID_W || nz < 0 || nz >= GRID_H) continue;
       const nIdx = nz * GRID_W + nx;
       if (closed[nIdx] || isBlocked(nx, nz)) continue;
-      // Prevent diagonal corner clipping across walls or furniture
       if (dx !== 0 && dz !== 0 && (isBlocked(cx + dx, cz) || isBlocked(cx, cz + dz))) {
         continue;
       }
@@ -2002,8 +2027,9 @@ function findObstacleFreeFloorPath(
     }
   }
 
+  // Never fall back to a wall/lift-clipping straight line: stay safely at start if unreachable
   if (!found) {
-    return [new THREE.Vector3(toX, y, toZ)];
+    return [];
   }
 
   const gridPts: Array<[number, number]> = [];
@@ -2014,7 +2040,7 @@ function findObstacleFreeFloorPath(
   }
   gridPts.reverse();
 
-  // Line-of-sight path smoothing so employees walk clean natural straight segments around corners
+  // Dense line-of-sight smoothing (0.12m samples) so shortcuts never clip any glass partition, lift shaft, chair, or desk
   const hasClearLine = (
     ax: number,
     az: number,
@@ -2022,11 +2048,12 @@ function findObstacleFreeFloorPath(
     bz: number
   ): boolean => {
     const dist = Math.hypot(bx - ax, bz - az);
-    const samples = Math.max(2, Math.ceil(dist / 0.25));
+    const samples = Math.max(3, Math.ceil(dist / 0.12));
     for (let s = 1; s < samples; s++) {
       const u = s / samples;
       const wx = ax + (bx - ax) * u;
       const wz = az + (bz - az) * u;
+      if (isInsideLiftShaftBox(wx, wz)) return false;
       const gx = clampX(Math.round((wx - GRID_MIN_X) / GRID_STEP));
       const gz = clampZ(Math.round((wz - GRID_MIN_Z) / GRID_STEP));
       if (isBlocked(gx, gz)) return false;
