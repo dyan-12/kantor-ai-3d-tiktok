@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Billboard, OrbitControls, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { getDeviceClockInfo } from "@/lib/device-clock";
 import type {
   AgentActivity,
   AgentRecord,
@@ -628,6 +629,313 @@ function WallTvDisplay({
           emissiveIntensity={0.85}
           roughness={0.2}
         />
+      </mesh>
+    </group>
+  );
+}
+
+const WHITEBOARD_FLOOR_NOTES: Record<
+  1 | 2 | 3,
+  { title: string; accent: string; bullets: string[] }
+> = {
+  1: {
+    title: "PAPAN KERJA L1 • RISET, SEO, NASKAH & QC",
+    accent: "#0284c7",
+    bullets: [
+      "1. Riset Tren TikTok & Tools AI Harian",
+      "2. Tulis Hook 3 Detik + Copy SEO FYP",
+      "3. QC Final & Wajib ACC Owner (Bos Dyan)",
+    ],
+  },
+  2: {
+    title: "PAPAN KERJA L2 • EDITING & STUDIO MOTION",
+    accent: "#d97706",
+    bullets: [
+      "1. Rough Cut & Pacing Cepat 45-60 Detik",
+      "2. Subtitle Dinamis + Motion Grafis 9:16",
+      "3. Export Master FHD Siap Review QC L1",
+    ],
+  },
+  3: {
+    title: "PAPAN KERJA L3 • CEO BRIEF & STUDIO SUARA",
+    accent: "#7c3aed",
+    bullets: [
+      "1. Prioritas Proyek & Arah Konten CEO",
+      "2. Rekaman Voice Over Jernih + SFX",
+      "3. Monitoring Target View & Kinerja Tim",
+    ],
+  },
+};
+
+function CorridorWorkWhiteboard({
+  floor,
+  position,
+}: {
+  floor: 1 | 2 | 3;
+  position: [number, number, number];
+}) {
+  const texture = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 420;
+    c.height = 176;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const data = WHITEBOARD_FLOOR_NOTES[floor];
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Faint whiteboard grid
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      for (let gx = 28; gx < c.width; gx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, c.height);
+        ctx.stroke();
+      }
+      for (let gy = 28; gy < c.height; gy += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(c.width, gy);
+        ctx.stroke();
+      }
+
+      // Header bar marker ink
+      ctx.fillStyle = data.accent;
+      ctx.fillRect(14, 12, c.width - 28, 30);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Inter, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillText(data.title, 24, 27);
+
+      // Bullets
+      ctx.font = "600 13px Inter, sans-serif";
+      data.bullets.forEach((line, idx) => {
+        const y = 66 + idx * 32;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(line, 24, y);
+        // Marker highlight underline
+        ctx.fillStyle = idx === 0 ? "#0284c7" : idx === 1 ? "#dc2626" : "#16a34a";
+        ctx.fillRect(24, y + 11, 140, 2.5);
+      });
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, [floor]);
+
+  useEffect(() => {
+    return () => texture.dispose();
+  }, [texture]);
+
+  return (
+    <group position={position}>
+      {/* Brushed frame */}
+      <mesh castShadow>
+        <boxGeometry args={[2.76, 1.12, 0.045]} />
+        <meshStandardMaterial color="#475569" roughness={0.4} metalness={0.5} />
+      </mesh>
+      {/* Whiteboard surface */}
+      <mesh position={[0, 0, 0.025]}>
+        <planeGeometry args={[2.62, 1.0]} />
+        <meshStandardMaterial map={texture} roughness={0.3} />
+      </mesh>
+      {/* Marker tray + colored markers + eraser */}
+      <mesh position={[0, -0.58, 0.045]}>
+        <boxGeometry args={[2.2, 0.045, 0.085]} />
+        <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.35} />
+      </mesh>
+      <mesh position={[-0.65, -0.545, 0.055]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
+        <meshStandardMaterial color="#0f172a" />
+      </mesh>
+      <mesh position={[-0.45, -0.545, 0.055]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
+        <meshStandardMaterial color="#2563eb" />
+      </mesh>
+      <mesh position={[-0.25, -0.545, 0.055]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
+        <meshStandardMaterial color="#dc2626" />
+      </mesh>
+      <mesh position={[0.45, -0.535, 0.055]}>
+        <boxGeometry args={[0.14, 0.04, 0.05]} />
+        <meshStandardMaterial color="#1e293b" />
+      </mesh>
+    </group>
+  );
+}
+
+function CorridorDigitalClock({
+  position,
+}: {
+  position: [number, number, number];
+}) {
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+  const stateRef = useRef<{
+    ctx: CanvasRenderingContext2D;
+    tex: THREE.CanvasTexture;
+    lastSec: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 104;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    stateRef.current = { ctx, tex, lastSec: -1 };
+    if (matRef.current) {
+      matRef.current.map = tex;
+      matRef.current.emissiveMap = tex;
+      matRef.current.needsUpdate = true;
+    }
+    return () => {
+      stateRef.current = null;
+      tex.dispose();
+    };
+  }, []);
+
+  useFrame(() => {
+    const st = stateRef.current;
+    if (!st) return;
+    const now = new Date();
+    const sec = now.getSeconds();
+    if (sec === st.lastSec) return;
+    st.lastSec = sec;
+
+    const info = getDeviceClockInfo(now);
+    const ctx = st.ctx;
+    ctx.fillStyle = "#030712";
+    ctx.fillRect(0, 0, 256, 104);
+
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(3, 3, 250, 98);
+
+    // Digital LED Time
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 40px monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(info.timeText, 128, 42);
+
+    // Device Zone + Date below
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 14px Inter, sans-serif";
+    ctx.fillText(`${info.zoneCode} • ${info.dateText}`, 128, 82);
+
+    st.tex.needsUpdate = true;
+  });
+
+  return (
+    <group position={position}>
+      <mesh castShadow>
+        <boxGeometry args={[1.48, 0.62, 0.06]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.35} metalness={0.5} />
+      </mesh>
+      <mesh position={[0, 0, 0.035]}>
+        <planeGeometry args={[1.38, 0.54]} />
+        <meshStandardMaterial
+          ref={matRef}
+          color="#ffffff"
+          emissive="#ffffff"
+          emissiveIntensity={0.95}
+          roughness={0.2}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+const ANALOG_TICKS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+function CorridorAnalogClock({
+  position,
+}: {
+  position: [number, number, number];
+}) {
+  const hourRef = useRef<THREE.Group>(null);
+  const minuteRef = useRef<THREE.Group>(null);
+  const secondRef = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    const now = new Date();
+    const s = now.getSeconds();
+    const m = now.getMinutes();
+    const h = now.getHours();
+
+    if (secondRef.current) {
+      secondRef.current.rotation.z = -(s / 60) * Math.PI * 2;
+    }
+    if (minuteRef.current) {
+      minuteRef.current.rotation.z = -((m + s / 60) / 60) * Math.PI * 2;
+    }
+    if (hourRef.current) {
+      hourRef.current.rotation.z = -(((h % 12) + m / 60) / 12) * Math.PI * 2;
+    }
+  });
+
+  return (
+    <group position={position}>
+      {/* Circular Metal Bezel */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.45, 0.45, 0.05, 32]} />
+        <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.3} />
+      </mesh>
+      {/* Round White Clock Dial */}
+      <mesh position={[0, 0, 0.028]}>
+        <circleGeometry args={[0.405, 32]} />
+        <meshStandardMaterial
+          color="#f8fafc"
+          emissive="#f8fafc"
+          emissiveIntensity={0.25}
+          roughness={0.3}
+        />
+      </mesh>
+      {/* 12 Hour Tick Marks */}
+      {ANALOG_TICKS.map((idx) => {
+        const angle = -(idx / 12) * Math.PI * 2;
+        const isMajor = idx % 3 === 0;
+        const radius = 0.34;
+        return (
+          <mesh
+            key={idx}
+            position={[Math.sin(-angle) * radius, Math.cos(-angle) * radius, 0.031]}
+            rotation={[0, 0, angle]}
+          >
+            <boxGeometry args={[isMajor ? 0.03 : 0.015, isMajor ? 0.07 : 0.04, 0.008]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+        );
+      })}
+      {/* Hour Hand */}
+      <group ref={hourRef} position={[0, 0, 0.036]}>
+        <mesh position={[0, 0.105, 0]}>
+          <boxGeometry args={[0.028, 0.21, 0.008]} />
+          <meshStandardMaterial color="#0f172a" />
+        </mesh>
+      </group>
+      {/* Minute Hand */}
+      <group ref={minuteRef} position={[0, 0, 0.041]}>
+        <mesh position={[0, 0.145, 0]}>
+          <boxGeometry args={[0.02, 0.29, 0.008]} />
+          <meshStandardMaterial color="#1e293b" />
+        </mesh>
+      </group>
+      {/* Second Hand */}
+      <group ref={secondRef} position={[0, 0, 0.046]}>
+        <mesh position={[0, 0.155, 0]}>
+          <boxGeometry args={[0.01, 0.33, 0.006]} />
+          <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={0.4} />
+        </mesh>
+      </group>
+      {/* Center Cap */}
+      <mesh position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.026, 0.026, 0.012, 12]} />
+        <meshStandardMaterial color="#0f172a" />
       </mesh>
     </group>
   );
@@ -3571,6 +3879,7 @@ const FloorDeck = memo(function FloorDeck({
   rightDoorZs: number[];
   onSelectFloor?: () => void;
 }) {
+  const floorNum: 1 | 2 | 3 = y === 0 ? 1 : y < 4 ? 2 : 3;
   return (
     <group position={[0, y, 0]}>
       <mesh position={[0, -0.1, 0]} receiveShadow>
@@ -3629,6 +3938,14 @@ const FloorDeck = memo(function FloorDeck({
       <PottedPlant position={[2.7, 0, 6.2]} />
       <PottedPlant position={[8.6, 0, 6.2]} />
       <WaterDispenser position={[-2.9, 0, 4.6]} />
+
+      {/* Central Corridor White Back Wall: Work Whiteboard + Clock Directly Above */}
+      <CorridorWorkWhiteboard floor={floorNum} position={[0, 1.02, -6.58]} />
+      {floorNum === 2 ? (
+        <CorridorAnalogClock position={[0, 2.18, -6.57]} />
+      ) : (
+        <CorridorDigitalClock position={[0, 2.18, -6.57]} />
+      )}
     </group>
   );
 });

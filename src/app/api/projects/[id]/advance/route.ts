@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/auth";
 import { resolveGeminiApiKey } from "@/lib/gemini-service";
 import { advanceProjectStage, type PipelineStage } from "@/lib/pipeline-runner";
 
@@ -8,6 +9,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const { id } = await context.params;
     const body = (await request.json()) as {

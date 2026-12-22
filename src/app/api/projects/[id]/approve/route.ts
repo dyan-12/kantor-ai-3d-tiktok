@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/auth";
 import {
   createMemo,
   getProjectById,
@@ -7,9 +8,11 @@ import {
 } from "@/db/repository";
 
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const { id } = await context.params;
     const project = await getProjectById(id);

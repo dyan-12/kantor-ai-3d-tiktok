@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/auth";
 import {
   deleteProject,
   getProjectById,
@@ -26,6 +27,8 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const { id } = await context.params;
     const body = (await request.json()) as {
@@ -59,9 +62,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const { id } = await context.params;
     const ok = await deleteProject(id);

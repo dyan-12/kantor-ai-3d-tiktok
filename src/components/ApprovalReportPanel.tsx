@@ -24,6 +24,7 @@ import type { ProjectStatus, VideoProjectRecord } from "@/types/agency";
 interface ApprovalReportPanelProps {
   project: VideoProjectRecord;
   busyStage: string | null;
+  readOnly?: boolean;
   onSelectIdea: (projectId: string, ideaId: string) => Promise<void>;
   onRegenerateIdeas: (projectId: string) => Promise<void>;
   onApproveScript: (
@@ -91,6 +92,7 @@ const STATUS_BADGE_MAP: Record<
 export function ApprovalReportPanel({
   project,
   busyStage,
+  readOnly = false,
   onSelectIdea,
   onRegenerateIdeas,
   onApproveScript,
@@ -321,14 +323,16 @@ export function ApprovalReportPanel({
           !busyStage && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2.5 text-xs text-slate-300">
               <span>Proyek siap dilanjutkan ke tahap berikutnya.</span>
-              <button
-                type="button"
-                onClick={() => void onRunPipeline(project.id, false)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
-              >
-                <Play className="h-3.5 w-3.5" />
-                <span>Jalankan Tim</span>
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => void onRunPipeline(project.id, false)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  <span>Jalankan Tim</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -337,14 +341,22 @@ export function ApprovalReportPanel({
             <span>
               Sedang dalam revisi Editor: &ldquo;{project.revisionNotes}&rdquo;
             </span>
-            <button
-              type="button"
-              onClick={() => void onRunPipeline(project.id, true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Render Ulang Editor &rarr; QC</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => void onRunPipeline(project.id, true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Render Ulang Editor &rarr; QC</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {readOnly && (
+          <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-[11px] text-amber-200">
+            Mode Tamu aktif: Anda dapat melihat rincian laporan, ide, naskah &amp; pratinjau tanpa hak ubah/setujui.
           </div>
         )}
       </div>
@@ -368,15 +380,17 @@ export function ApprovalReportPanel({
                 Laporan 1: Pilih Ide yang Lolos QC
               </h4>
             </div>
-            <button
-              type="button"
-              disabled={submittingAction}
-              onClick={() => void handleRegenerateClick()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-            >
-              <RefreshCw className="h-3 w-3" />
-              <span>Cari Ide Lain</span>
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={submittingAction}
+                onClick={() => void handleRegenerateClick()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Cari Ide Lain</span>
+              </button>
+            )}
           </div>
 
           <p className="mt-2.5 text-xs text-slate-300">
@@ -408,19 +422,21 @@ export function ApprovalReportPanel({
                 <p className="mt-1.5 rounded-lg bg-slate-900 p-2 text-xs italic text-slate-200">
                   &ldquo;{idea.hook}&rdquo;
                 </p>
-                <button
-                  type="button"
-                  disabled={submittingAction || Boolean(busyStage)}
-                  onClick={() => void handleChooseIdea(idea.id)}
-                  className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
-                >
-                  {submittingAction ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  )}
-                  <span>Pilih Ide Ini &amp; Buat Naskah</span>
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    disabled={submittingAction || Boolean(busyStage)}
+                    onClick={() => void handleChooseIdea(idea.id)}
+                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
+                  >
+                    {submittingAction ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Pilih Ide Ini &amp; Buat Naskah</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -459,9 +475,10 @@ export function ApprovalReportPanel({
               <input
                 id="script-hook-input"
                 type="text"
+                disabled={readOnly}
                 value={hookDraft}
                 onChange={(e) => setHookDraft(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none disabled:opacity-75"
               />
             </div>
 
@@ -502,9 +519,10 @@ export function ApprovalReportPanel({
               <input
                 id="script-cta-input"
                 type="text"
+                disabled={readOnly}
                 value={ctaDraft}
                 onChange={(e) => setCtaDraft(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none disabled:opacity-75"
               />
             </div>
 
@@ -518,9 +536,10 @@ export function ApprovalReportPanel({
               <textarea
                 id="script-caption-input"
                 rows={2}
+                disabled={readOnly}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none disabled:opacity-75"
               />
             </div>
 
@@ -534,37 +553,40 @@ export function ApprovalReportPanel({
               <input
                 id="script-hashtags-input"
                 type="text"
+                disabled={readOnly}
                 value={hashtags}
                 onChange={(e) => setHashtags(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-violet-500 focus:outline-none disabled:opacity-75"
               />
             </div>
 
-            <div className="flex flex-wrap gap-2.5 pt-2">
-              <button
-                type="button"
-                disabled={submittingAction || Boolean(busyStage)}
-                onClick={() => void handleApproveScriptClick()}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
-              >
-                {submittingAction ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                <span>Setujui Naskah &amp; Jalankan Produksi</span>
-              </button>
+            {!readOnly && (
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={submittingAction || Boolean(busyStage)}
+                  onClick={() => void handleApproveScriptClick()}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {submittingAction ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  <span>Setujui Naskah &amp; Jalankan Produksi</span>
+                </button>
 
-              <button
-                type="button"
-                disabled={submittingAction || Boolean(busyStage)}
-                onClick={() => setShowScriptRevisionBox((prev) => !prev)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/40"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Revisi Naskah</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  disabled={submittingAction || Boolean(busyStage)}
+                  onClick={() => setShowScriptRevisionBox((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/30 px-3.5 py-2.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/40"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Revisi Naskah</span>
+                </button>
+              </div>
+            )}
 
             {showScriptRevisionBox && (
               <form
@@ -755,10 +777,11 @@ export function ApprovalReportPanel({
               <textarea
                 id="owner-caption-editor"
                 rows={3}
+                disabled={readOnly}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Tulis atau sunting caption TikTok di sini..."
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-75"
               />
             </div>
 
@@ -772,36 +795,39 @@ export function ApprovalReportPanel({
               <input
                 id="owner-hashtags-editor"
                 type="text"
+                disabled={readOnly}
                 value={hashtags}
                 onChange={(e) => setHashtags(e.target.value)}
                 placeholder="#fyp #tiktokindonesia"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-sky-300 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 disabled:opacity-75"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="submit"
-                disabled={savingMeta}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:opacity-50"
-              >
-                {savingMeta ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5 text-sky-400" />
+            {!readOnly && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="submit"
+                  disabled={savingMeta}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700 disabled:opacity-50"
+                >
+                  {savingMeta ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5 text-sky-400" />
+                  )}
+                  <span>Simpan Caption &amp; Hashtag</span>
+                </button>
+                {metaSavedFeedback && (
+                  <span className="text-xs text-emerald-400">
+                    {metaSavedFeedback}
+                  </span>
                 )}
-                <span>Simpan Caption &amp; Hashtag</span>
-              </button>
-              {metaSavedFeedback && (
-                <span className="text-xs text-emerald-400">
-                  {metaSavedFeedback}
-                </span>
-              )}
-            </div>
+              </div>
+            )}
           </form>
 
           {/* Owner Manual Decision Controls */}
-          {isPendingApproval && (
+          {isPendingApproval && !readOnly && (
             <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
               <div className="flex flex-wrap items-center gap-3">
                 <button

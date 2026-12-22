@@ -25,6 +25,7 @@ interface TeamMonitorPanelProps {
   busyStage: string | null;
   selectedAgentId: string | null;
   highlightedActivity: AgentActivity | "ALL";
+  readOnly?: boolean;
   onSelectActivity: (act: AgentActivity | "ALL") => void;
   onSelectAgent: (agent: AgentRecord) => void;
   onEditCharacter: (agent: AgentRecord) => void;
@@ -157,6 +158,7 @@ export function TeamMonitorPanel({
   busyStage,
   selectedAgentId,
   highlightedActivity,
+  readOnly = false,
   onSelectActivity,
   onSelectAgent,
   onEditCharacter,
@@ -305,60 +307,66 @@ export function TeamMonitorPanel({
             )}
           </div>
 
-          <form
-            onSubmit={handleChatSubmit}
-            className="mt-3 space-y-2 border-t border-slate-800 pt-3"
-          >
-            <div className="flex items-center gap-2">
-              <select
-                id="owner-chat-target"
-                name="ownerChatTarget"
-                value={chatTarget}
-                onChange={(e) => setChatTarget(e.target.value)}
-                aria-label="Tujuan pesan tim"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
-              >
-                <option value="Semua Tim">Ke: Semua Tim</option>
-                <option value="Pak Arya (CEO)">Ke: Pak Arya (CEO)</option>
-                <option value="Tim Riset">Ke: Tim Riset</option>
-                <option value="Tim Naskah & SEO">Ke: Tim Naskah &amp; SEO</option>
-                <option value="Tim Suara, Motion & Editing">Ke: Tim Produksi</option>
-                <option value="Sinta (QC)">Ke: Sinta (QC)</option>
-              </select>
-              <span className="text-[10px] text-slate-500">
-                {activeProject ? `Proyek: ${activeProject.id}` : "Kirim perintah dulu"}
-              </span>
+          {readOnly ? (
+            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-[11px] text-amber-200">
+              Mode Tamu aktif: Anda hanya dapat membaca obrolan tim.
             </div>
+          ) : (
+            <form
+              onSubmit={handleChatSubmit}
+              className="mt-3 space-y-2 border-t border-slate-800 pt-3"
+            >
+              <div className="flex items-center gap-2">
+                <select
+                  id="owner-chat-target"
+                  name="ownerChatTarget"
+                  value={chatTarget}
+                  onChange={(e) => setChatTarget(e.target.value)}
+                  aria-label="Tujuan pesan tim"
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-sky-500 focus:outline-none"
+                >
+                  <option value="Semua Tim">Ke: Semua Tim</option>
+                  <option value="Pak Arya (CEO)">Ke: Pak Arya (CEO)</option>
+                  <option value="Tim Riset">Ke: Tim Riset</option>
+                  <option value="Tim Naskah & SEO">Ke: Tim Naskah &amp; SEO</option>
+                  <option value="Tim Suara, Motion & Editing">Ke: Tim Produksi</option>
+                  <option value="Sinta (QC)">Ke: Sinta (QC)</option>
+                </select>
+                <span className="text-[10px] text-slate-500">
+                  {activeProject ? `Proyek: ${activeProject.id}` : "Kirim perintah dulu"}
+                </span>
+              </div>
 
-            <div className="flex gap-2">
-              <input
-                id="owner-chat-input"
-                name="ownerChatInput"
-                type="text"
-                value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
-                disabled={!activeProject || sendingChat}
-                placeholder={
-                  activeProject
-                    ? "Kirim arahan/pesan ke obrolan tim..."
-                    : "Buat perintah tugas dulu untuk chat tim"
-                }
-                className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none disabled:opacity-50"
-              />
-              <button
-                type="submit"
-                disabled={!activeProject || !chatText.trim() || sendingChat}
-                className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
-                aria-label="Kirim pesan tim"
-              >
-                {sendingChat ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-          </form>
+              <div className="flex gap-2">
+                <input
+                  id="owner-chat-input"
+                  name="ownerChatInput"
+                  type="text"
+                  value={chatText}
+                  onChange={(e) => setChatText(e.target.value)}
+                  disabled={!activeProject || sendingChat}
+                  placeholder={
+                    activeProject
+                      ? "Kirim arahan/pesan ke obrolan tim..."
+                      : "Buat perintah tugas dulu untuk chat tim"
+                  }
+                  className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!activeProject || !chatText.trim() || sendingChat}
+                  className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
+                  aria-label="Kirim pesan tim"
+                >
+                  {sendingChat ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
         {/* Pantauan Aktivitas 31 Karyawan */}
@@ -456,25 +464,27 @@ export function TeamMonitorPanel({
                       </span>{" "}
                       {agent.currentTask}
                     </p>
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditCharacter(agent);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
+                    {!readOnly && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
                           e.stopPropagation();
                           onEditCharacter(agent);
-                        }
-                      }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-violet-300 hover:border-violet-500 hover:bg-violet-950/50"
-                    >
-                      <UserCog className="h-3 w-3" />
-                      <span>Edit</span>
-                    </span>
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onEditCharacter(agent);
+                          }
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-violet-300 hover:border-violet-500 hover:bg-violet-950/50"
+                      >
+                        <UserCog className="h-3 w-3" />
+                        <span>Edit</span>
+                      </span>
+                    )}
                   </div>
                 </button>
               );

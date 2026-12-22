@@ -8,22 +8,27 @@ import {
   Bot,
   Box,
   ClipboardCheck,
+  Clock,
   Database,
+  Eye,
   FileText,
   KeyRound,
   Layers,
   Loader2,
   Lock,
+  LogOut,
   Menu,
   MessageSquare,
   Plus,
   RefreshCw,
   Search,
   Send,
+  ShieldCheck,
   Trash2,
   Unlock,
   UserCog,
 } from "lucide-react";
+import { getDeviceClockInfo, type DeviceClockInfo } from "@/lib/device-clock";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import type {
   AgencySnapshot,
@@ -41,9 +46,11 @@ import type {
   CameraPreset,
   RoomId,
 } from "./office-3d/OfficeScene";
+import { AccountSettingsModal } from "./AccountSettingsModal";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { ApprovalReportPanel } from "./ApprovalReportPanel";
 import { CharacterEditorModal } from "./CharacterEditorModal";
+import { LoginScreen } from "./LoginScreen";
 import { NewProjectModal } from "./NewProjectModal";
 import { TeamMonitorPanel } from "./TeamMonitorPanel";
 
@@ -79,6 +86,15 @@ function delay(ms: number) {
 }
 
 export function AgencyWorkspace() {
+  const [authState, setAuthState] = useState<{
+    loading: boolean;
+    authenticated: boolean;
+    role: "owner" | "guest" | null;
+    username: string | null;
+  }>({ loading: true, authenticated: false, role: null, username: null });
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [deviceClock, setDeviceClock] = useState<DeviceClockInfo | null>(null);
+
   const [snapshot, setSnapshot] = useState<AgencySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -151,6 +167,40 @@ export function AgencyWorkspace() {
   }, [searchQuery, statusFilter]);
 
   useEffect(() => {
+    let active = true;
+    const checkAuth = async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store" });
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          role?: "owner" | "guest" | null;
+          username?: string | null;
+        };
+        if (active) {
+          setAuthState({
+            loading: false,
+            authenticated: Boolean(data.authenticated),
+            role: data.role ?? null,
+            username: data.username ?? null,
+          });
+        }
+      } catch {
+        if (active) {
+          setAuthState({
+            loading: false,
+            authenticated: false,
+            role: null,
+            username: null,
+          });
+        }
+      }
+    };
+    void checkAuth();
+
+    const syncClock = () => setDeviceClock(getDeviceClockInfo(new Date()));
+    const raf = window.requestAnimationFrame(syncClock);
+    const clockTimer = window.setInterval(syncClock, 1000);
+
     const frame = window.requestAnimationFrame(() => {
       const savedKey = window.localStorage.getItem(GEMINI_KEY_STORAGE) ?? "";
       const savedModel =
@@ -158,7 +208,12 @@ export function AgencyWorkspace() {
       setGeminiKey(savedKey);
       setGeminiModel(savedModel);
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(raf);
+      window.clearInterval(clockTimer);
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   const fetchSnapshot = useCallback(async (manual = false) => {
@@ -645,13 +700,49 @@ export function AgencyWorkspace() {
   }
 
   const latestMemo: OfficeMemoRecord | null = snapshot?.memos[0] ?? null;
+  const isGuest = authState.role === "guest";
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setMobileMenuOpen(false);
+    setAuthState({
+      loading: false,
+      authenticated: false,
+      role: null,
+      username: null,
+    });
+  }
+
+  if (authState.loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#070b14] text-slate-300">
+        <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+        <p className="text-xs">Memeriksa sesi Agen AI Bg Dyan...</p>
+      </div>
+    );
+  }
+
+  if (!authState.authenticated) {
+    return (
+      <LoginScreen
+        onSuccess={(sess) =>
+          setAuthState({
+            loading: false,
+            authenticated: true,
+            role: sess.role,
+            username: sess.username,
+          })
+        }
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#070b14] pb-20 text-slate-100 lg:pb-6">
-      {/* Top Navbar (Mobile + Laptop Friendly with Overflow Menu) */}
+      {/* Top Navbar (Mobile + Laptop Friendly with Live Device Clock & Auth Controls) */}
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-slate-200 sm:h-10 sm:w-10">
               <Image
                 src="/logo-agen.jpg"
@@ -661,26 +752,58 @@ export function AgencyWorkspace() {
                 className="object-cover"
               />
             </div>
-            <div>
-              <h1 className="text-sm font-semibold tracking-tight text-slate-100 sm:text-base">
-                Agen AI Bg Dyan
-              </h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-semibold tracking-tight text-slate-100 sm:text-base">
+                  Agen AI Bg Dyan
+                </h1>
+                {isGuest ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                    <Eye className="h-3 w-3" />
+                    <span className="hidden xs:inline">Tamu (Hanya Lihat)</span>
+                    <span className="xs:hidden">Tamu</span>
+                  </span>
+                ) : (
+                  <span className="hidden shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 sm:inline-flex">
+                    <ShieldCheck className="h-3 w-3" />
+                    <span>{authState.username ?? "bosdyan"}</span>
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <Database className="h-3 w-3 text-emerald-400" />
-                  <span>
+                  <span className="hidden sm:inline">
                     {snapshot?.storageMode === "neon"
                       ? "Neon PostgreSQL"
                       : "Mode Dev Lokal"}
                   </span>
                 </span>
-                <span>&bull;</span>
-                <span className="text-slate-300">
+                <span className="hidden sm:inline">&bull;</span>
+                <span className="hidden text-slate-300 sm:inline">
                   3 Lantai &bull; {snapshot?.agents.length ?? 31} Karyawan
                 </span>
               </div>
             </div>
           </div>
+
+          {/* Live Device Time & Zone Display */}
+          {deviceClock && (
+            <div
+              title={deviceClock.zoneFull}
+              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/95 px-2.5 py-1.5 text-[11px] text-slate-200 sm:gap-2 sm:px-3"
+            >
+              <Clock className="h-3.5 w-3.5 text-sky-400" />
+              <div className="flex flex-col leading-tight sm:flex-row sm:items-center sm:gap-2">
+                <span className="font-mono font-semibold text-sky-300">
+                  {deviceClock.timeText} {deviceClock.zoneCode}
+                </span>
+                <span className="hidden text-[10px] text-slate-400 md:inline">
+                  &bull; {deviceClock.dateText}
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Desktop Buttons */}
           <div className="hidden items-center gap-2 sm:flex">
@@ -693,29 +816,53 @@ export function AgencyWorkspace() {
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
               />
-              <span>Sinkron</span>
+              <span className="hidden lg:inline">Sinkron</span>
             </button>
+
+            {!isGuest && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setApiModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
+                >
+                  <KeyRound
+                    className={`h-3.5 w-3.5 ${
+                      geminiKey ? "text-emerald-400" : "text-amber-400"
+                    }`}
+                  />
+                  <span className="hidden xl:inline">Pengaturan API</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
+                  title="Edit Username & Password"
+                >
+                  <UserCog className="h-3.5 w-3.5 text-violet-400" />
+                  <span className="hidden lg:inline">Akun</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewProjectModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-sky-500"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Upload / Proyek</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
-              onClick={() => setApiModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-rose-500/50 hover:text-rose-200"
+              title={isGuest ? "Masuk sebagai Owner" : "Keluar dari sesi"}
             >
-              <KeyRound
-                className={`h-3.5 w-3.5 ${
-                  geminiKey ? "text-emerald-400" : "text-amber-400"
-                }`}
-              />
-              <span>Pengaturan API</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setNewProjectModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-sky-500"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Upload / Proyek</span>
+              <LogOut className="h-3.5 w-3.5 text-rose-400" />
+              <span>{isGuest ? "Login Owner" : "Keluar"}</span>
             </button>
           </div>
 
@@ -730,29 +877,44 @@ export function AgencyWorkspace() {
               <Menu className="h-5 w-5" />
             </button>
             {mobileMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-800 bg-slate-900 p-1.5 shadow-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setNewProjectModalOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-100 hover:bg-slate-800"
-                >
-                  <Plus className="h-4 w-4 text-sky-400" />
-                  <span>Upload / Brief Detail</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setApiModalOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-100 hover:bg-slate-800"
-                >
-                  <KeyRound className="h-4 w-4 text-amber-400" />
-                  <span>Pengaturan API</span>
-                </button>
+              <div className="absolute right-0 mt-2 w-52 rounded-xl border border-slate-800 bg-slate-900 p-1.5 shadow-xl">
+                {!isGuest && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setNewProjectModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-100 hover:bg-slate-800"
+                    >
+                      <Plus className="h-4 w-4 text-sky-400" />
+                      <span>Upload / Brief Detail</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setApiModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-100 hover:bg-slate-800"
+                    >
+                      <KeyRound className="h-4 w-4 text-amber-400" />
+                      <span>Pengaturan API</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setAccountModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-100 hover:bg-slate-800"
+                    >
+                      <UserCog className="h-4 w-4 text-violet-400" />
+                      <span>Edit Username / Password</span>
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -763,6 +925,14 @@ export function AgencyWorkspace() {
                 >
                   <RefreshCw className="h-4 w-4 text-emerald-400" />
                   <span>Sinkron Data</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-rose-200 hover:bg-slate-800"
+                >
+                  <LogOut className="h-4 w-4 text-rose-400" />
+                  <span>{isGuest ? "Login sebagai Owner" : "Keluar"}</span>
                 </button>
               </div>
             )}
@@ -795,55 +965,76 @@ export function AgencyWorkspace() {
           </div>
         )}
 
-        {/* Owner Quick Command Bar (HP & Laptop Instant Prompt) */}
+        {/* Owner Quick Command Bar (Locked in Guest Mode) */}
         <section className="rounded-2xl border border-sky-500/30 bg-slate-900/90 p-3.5 sm:p-4">
-          <form
-            onSubmit={handleQuickCommandSubmit}
-            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-          >
-            <div className="flex-1">
-              <label
-                htmlFor="quick-owner-command"
-                className="mb-1 block text-[11px] font-medium text-sky-300"
-              >
-                Perintahkan Tim AI (langsung dari HP atau Laptop)
-              </label>
-              <input
-                id="quick-owner-command"
-                name="quickOwnerCommand"
-                type="text"
-                value={quickPrompt}
-                onChange={(e) => setQuickPrompt(e.target.value)}
-                disabled={sendingQuick || Boolean(busyStage)}
-                placeholder="Contoh: bikinin vidio tiktok soal tools ai, durasi 45 detik"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 sm:text-sm"
-              />
-            </div>
-
-            <div className="flex gap-2 sm:self-end">
-              <button
-                type="submit"
-                disabled={sendingQuick || Boolean(busyStage)}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50 sm:flex-none"
-              >
-                {sendingQuick ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                <span>Kirim Perintah</span>
-              </button>
-
+          {isGuest ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+              <div className="flex items-center gap-2">
+                <Eye className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  <strong>Mode Tamu (Hanya Lihat):</strong> Anda dapat melihat
+                  aktivitas kantor 3D, obrolan tim, dan laporan tanpa dapat
+                  mengedit atau memberi perintah.
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={() => setNewProjectModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700"
+                onClick={() => void handleLogout()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/50"
               >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Upload Video</span>
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Login Owner</span>
               </button>
             </div>
-          </form>
+          ) : (
+            <form
+              onSubmit={handleQuickCommandSubmit}
+              className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+            >
+              <div className="flex-1">
+                <label
+                  htmlFor="quick-owner-command"
+                  className="mb-1 block text-[11px] font-medium text-sky-300"
+                >
+                  Perintahkan Tim AI (langsung dari HP atau Laptop)
+                </label>
+                <input
+                  id="quick-owner-command"
+                  name="quickOwnerCommand"
+                  type="text"
+                  value={quickPrompt}
+                  onChange={(e) => setQuickPrompt(e.target.value)}
+                  disabled={sendingQuick || Boolean(busyStage)}
+                  placeholder="Contoh: bikinin vidio tiktok soal tools ai, durasi 45 detik"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 sm:text-sm"
+                />
+              </div>
+
+              <div className="flex gap-2 sm:self-end">
+                <button
+                  type="submit"
+                  disabled={sendingQuick || Boolean(busyStage)}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50 sm:flex-none"
+                >
+                  {sendingQuick ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>Kirim Perintah</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewProjectModalOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Upload Video</span>
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         {/* Compact 2-4 Column Metric Cards */}
@@ -1030,14 +1221,16 @@ export function AgencyWorkspace() {
                       <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
                         {selectedAgent.activity} &bull; {selectedAgent.status}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setEditingAgent(selectedAgent)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/50 px-2.5 py-1 text-[11px] font-semibold text-violet-200 transition-colors hover:bg-violet-900/60"
-                      >
-                        <UserCog className="h-3.5 w-3.5" />
-                        <span>Edit Karakter</span>
-                      </button>
+                      {!isGuest && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingAgent(selectedAgent)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-violet-500/50 bg-violet-950/50 px-2.5 py-1 text-[11px] font-semibold text-violet-200 transition-colors hover:bg-violet-900/60"
+                        >
+                          <UserCog className="h-3.5 w-3.5" />
+                          <span>Edit Karakter</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                   <p className="mt-1.5 text-xs text-emerald-300">
@@ -1056,9 +1249,12 @@ export function AgencyWorkspace() {
                 busyStage={busyStage}
                 selectedAgentId={selectedAgent?.id ?? null}
                 highlightedActivity={highlightedActivity}
+                readOnly={isGuest}
                 onSelectActivity={setHighlightedActivity}
                 onSelectAgent={handleSelectAgentAndFocus}
-                onEditCharacter={(agent) => setEditingAgent(agent)}
+                onEditCharacter={(agent) => {
+                  if (!isGuest) setEditingAgent(agent);
+                }}
                 onSendOwnerChat={handleSendOwnerChat}
               />
             </div>
@@ -1076,13 +1272,15 @@ export function AgencyWorkspace() {
                 <h2 className="text-sm font-semibold text-slate-100">
                   Laporan &amp; Antrean Proyek
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setNewProjectModalOpen(true)}
-                  className="text-xs font-medium text-sky-400 hover:text-sky-300"
-                >
-                  + Upload / Brief
-                </button>
+                {!isGuest && (
+                  <button
+                    type="button"
+                    onClick={() => setNewProjectModalOpen(true)}
+                    className="text-xs font-medium text-sky-400 hover:text-sky-300"
+                  >
+                    + Upload / Brief
+                  </button>
+                )}
               </div>
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -1154,14 +1352,16 @@ export function AgencyWorkspace() {
                           </span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteProject(proj.id)}
-                          className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-900 hover:text-rose-400"
-                          aria-label={`Hapus proyek ${proj.id}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {!isGuest && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProject(proj.id)}
+                            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-900 hover:text-rose-400"
+                            aria-label={`Hapus proyek ${proj.id}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -1185,6 +1385,7 @@ export function AgencyWorkspace() {
                 key={`${activeProject.id}:${activeProject.status}:${activeProject.caption}:${activeProject.hashtags}`}
                 project={activeProject}
                 busyStage={busyStage}
+                readOnly={isGuest}
                 onSelectIdea={handleSelectIdea}
                 onRegenerateIdeas={handleRegenerateIdeas}
                 onApproveScript={handleApproveScript}
@@ -1242,7 +1443,7 @@ export function AgencyWorkspace() {
         </button>
       </nav>
 
-      {apiModalOpen && (
+      {!isGuest && apiModalOpen && (
         <ApiSettingsModal
           open={apiModalOpen}
           apiKey={geminiKey}
@@ -1252,7 +1453,7 @@ export function AgencyWorkspace() {
         />
       )}
 
-      {newProjectModalOpen && (
+      {!isGuest && newProjectModalOpen && (
         <NewProjectModal
           open={newProjectModalOpen}
           onClose={() => setNewProjectModalOpen(false)}
@@ -1260,12 +1461,31 @@ export function AgencyWorkspace() {
         />
       )}
 
-      {editingAgent && (
+      {!isGuest && editingAgent && (
         <CharacterEditorModal
           key={editingAgent.id}
           agent={editingAgent}
           onClose={() => setEditingAgent(null)}
           onSave={handleSaveCharacter}
+        />
+      )}
+
+      {!isGuest && accountModalOpen && (
+        <AccountSettingsModal
+          key={authState.username ?? "bosdyan"}
+          open={accountModalOpen}
+          currentUsername={authState.username ?? "bosdyan"}
+          onClose={() => setAccountModalOpen(false)}
+          onUpdated={(nextUsername) => {
+            setAuthState((prev) => ({
+              ...prev,
+              username: nextUsername,
+            }));
+            setToast({
+              type: "success",
+              text: `Username & password Owner diperbarui (${nextUsername}).`,
+            });
+          }}
         />
       )}
     </div>

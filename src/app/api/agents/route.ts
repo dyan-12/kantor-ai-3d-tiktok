@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/auth";
 import {
   listAgents,
   resetAllAgentsToIdle,
@@ -38,6 +39,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const body = (await request.json()) as {
       action?: string;

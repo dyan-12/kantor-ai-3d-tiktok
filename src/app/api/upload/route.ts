@@ -2,11 +2,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { put } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwnerSession } from "@/lib/auth";
 
 const ALLOWED_EXTENSIONS = new Set([".mp4", ".webm", ".mov", ".m4v", ".ogg"]);
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
+  const auth = requireOwnerSession(request);
+  if (!auth.ok) return auth.response;
   try {
     const formData = await request.formData();
     const file = formData.get("file");
