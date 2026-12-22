@@ -1,5 +1,6 @@
 import {
   createMemo,
+  createMemosBatch,
   getProjectById,
   updateManyAgentsState,
   updateProject,
@@ -33,51 +34,6 @@ export async function runResearchIdeasStep(params: {
   const existing = await getProjectById(params.projectId);
   if (!existing) throw new Error("Proyek tidak ditemukan.");
 
-  await updateManyAgentsState([
-    {
-      id: "ceo-orchestrator",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: `Memantau Tim Riset menyiapkan 3 ide untuk ${existing.id}`,
-    },
-    {
-      id: "creative-director",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: "Menyelaraskan brief ide dengan target durasi Owner",
-    },
-    {
-      id: "video-analyst",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: `Meriset topik "${existing.title}" via Gemini`,
-    },
-    {
-      id: "research-analyst-2",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: "Menyusun 3 sudut pandang konten paling viral",
-    },
-    {
-      id: "research-analyst-3",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: "Mengukur pacing & struktur durasi TikTok",
-    },
-    {
-      id: "research-analyst-4",
-      status: "IDLE",
-      activity: "Ngopi",
-      currentTask: "Rehat kopi sambil merapikan data audiens",
-    },
-    {
-      id: "qc-approval-officer",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: "Menyeleksi ide yang lolos QC untuk dilaporkan ke Owner",
-    },
-  ]);
-
   const targetInstruction =
     existing.geminiAnalysis?.targetInstruction ||
     "Buat video TikTok menarik dengan hook kuat di 3 detik pertama.";
@@ -85,56 +41,102 @@ export async function runResearchIdeasStep(params: {
     existing.geminiAnalysis?.targetDurationSeconds ??
     parseDurationFromInstruction(targetInstruction);
 
-  const { analysis, warning } = await analyzeVideoWithGemini({
-    title: existing.title,
-    rawVideoUrl: existing.rawVideoUrl,
-    targetInstruction,
-    targetDurationSeconds,
-    apiKey: params.apiKey,
-    model: params.model,
-  });
-
-  const updated = await updateProject(existing.id, {
-    geminiAnalysis: {
-      ...analysis,
-      rawVideoUrls: existing.geminiAnalysis?.rawVideoUrls,
-    },
-    status: "IDEA_REVIEW",
-  });
-
-  await updateManyAgentsState([
-    {
-      id: "video-analyst",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: "3 ide lolos QC sudah dikirim ke panel Owner",
-    },
-    {
-      id: "research-analyst-2",
-      status: "DONE",
-      activity: "Istirahat",
-      currentTask: "Menunggu Owner memilih ide terbaik",
-    },
-    {
-      id: "research-analyst-3",
-      status: "IDLE",
-      activity: "Main Game",
-      currentTask: "Istirahat di Ruang Game menunggu proyek berikutnya",
-    },
-    {
-      id: "qc-approval-officer",
-      status: "WAITING_APPROVAL",
-      activity: "Kerja",
-      currentTask: `Menunggu Owner memilih 1 ide lolos QC untuk ${existing.id}`,
-    },
+  const [, { analysis, warning }] = await Promise.all([
+    updateManyAgentsState([
+      {
+        id: "ceo-orchestrator",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Memantau Tim Riset menyiapkan 3 ide untuk ${existing.id}`,
+      },
+      {
+        id: "creative-director",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: "Menyelaraskan brief ide dengan target durasi Owner",
+      },
+      {
+        id: "video-analyst",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Meriset topik "${existing.title}" via Gemini`,
+      },
+      {
+        id: "research-analyst-2",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Menyusun 3 sudut pandang konten paling viral",
+      },
+      {
+        id: "research-analyst-3",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Mengukur pacing & struktur durasi TikTok",
+      },
+      {
+        id: "research-analyst-4",
+        status: "IDLE",
+        activity: "Ngopi",
+        currentTask: "Rehat kopi sambil merapikan data audiens",
+      },
+      {
+        id: "qc-approval-officer",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Menyeleksi ide yang lolos QC untuk dilaporkan ke Owner",
+      },
+    ]),
+    analyzeVideoWithGemini({
+      title: existing.title,
+      rawVideoUrl: existing.rawVideoUrl,
+      targetInstruction,
+      targetDurationSeconds,
+      apiKey: params.apiKey,
+      model: params.model,
+    }),
   ]);
 
-  await createMemo({
-    projectId: existing.id,
-    fromAgent: "Raka (Riset) & Sinta (QC)",
-    toAgent: "Owner",
-    message: `Laporan Ide Lolos QC siap! Tersedia ${analysis.ideaOptions?.length ?? 3} pilihan ide (durasi ${targetDurationSeconds} detik). Silakan pilih 1 ide di panel Owner.`,
-  });
+  const [updated] = await Promise.all([
+    updateProject(existing.id, {
+      geminiAnalysis: {
+        ...analysis,
+        rawVideoUrls: existing.geminiAnalysis?.rawVideoUrls,
+      },
+      status: "IDEA_REVIEW",
+    }),
+    updateManyAgentsState([
+      {
+        id: "video-analyst",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: "3 ide lolos QC sudah dikirim ke panel Owner",
+      },
+      {
+        id: "research-analyst-2",
+        status: "DONE",
+        activity: "Istirahat",
+        currentTask: "Menunggu Owner memilih ide terbaik",
+      },
+      {
+        id: "research-analyst-3",
+        status: "IDLE",
+        activity: "Main Game",
+        currentTask: "Istirahat di Ruang Game menunggu proyek berikutnya",
+      },
+      {
+        id: "qc-approval-officer",
+        status: "WAITING_APPROVAL",
+        activity: "Kerja",
+        currentTask: `Menunggu Owner memilih 1 ide lolos QC untuk ${existing.id}`,
+      },
+    ]),
+    createMemo({
+      projectId: existing.id,
+      fromAgent: "Riset & QC",
+      toAgent: "Owner",
+      message: `Laporan Ide Lolos QC siap! Tersedia ${analysis.ideaOptions?.length ?? 3} pilihan ide (durasi ${targetDurationSeconds} detik). Silakan pilih 1 ide di panel Owner.`,
+    }),
+  ]);
 
   return { project: updated!, warning };
 }
@@ -158,88 +160,89 @@ export async function runSelectIdeaAndScriptStep(params: {
     analysis.ideaOptions.find((i) => i.id === params.ideaId) ??
     analysis.ideaOptions[0];
 
-  await updateManyAgentsState([
-    {
-      id: "script-copywriter",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: `Menulis naskah lengkap "${chosen.title}"`,
-    },
-    {
-      id: "script-copywriter-2",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: "Memoles kalimat hook pembuka 3 detik",
-    },
-    {
-      id: "seo-specialist-1",
-      status: "WORKING",
-      activity: "Kerja",
-      currentTask: "Menyusun kata kunci SEO pencarian TikTok",
-    },
-    {
-      id: "seo-specialist-2",
-      status: "IDLE",
-      activity: "Ngopi",
-      currentTask: "Ngopi santai setelah menyiapkan daftar tagar",
-    },
+  const [, scriptRes] = await Promise.all([
+    updateManyAgentsState([
+      {
+        id: "script-copywriter",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: `Menulis naskah lengkap "${chosen.title}"`,
+      },
+      {
+        id: "script-copywriter-2",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Memoles kalimat hook pembuka 3 detik",
+      },
+      {
+        id: "seo-specialist-1",
+        status: "WORKING",
+        activity: "Kerja",
+        currentTask: "Menyusun kata kunci SEO pencarian TikTok",
+      },
+      {
+        id: "seo-specialist-2",
+        status: "IDLE",
+        activity: "Ngopi",
+        currentTask: "Ngopi santai setelah menyiapkan daftar tagar",
+      },
+    ]),
+    generateFullScriptWithGemini({
+      title: existing.title,
+      analysis,
+      selectedIdea: chosen,
+      revisionNotes: params.revisionNotes ?? existing.revisionNotes,
+      apiKey: params.apiKey,
+      model: params.model,
+    }),
   ]);
 
-  const scriptRes = await generateFullScriptWithGemini({
-    title: existing.title,
-    analysis,
-    selectedIdea: chosen,
-    revisionNotes: params.revisionNotes ?? existing.revisionNotes,
-    apiKey: params.apiKey,
-    model: params.model,
-  });
-
-  const updated = await updateProject(existing.id, {
-    geminiAnalysis: {
-      ...analysis,
-      selectedIdeaId: chosen.id,
-      hookIdea: scriptRes.fullScript.hook,
-      fullScript: scriptRes.fullScript,
-    },
-    caption: scriptRes.caption,
-    hashtags: scriptRes.hashtags,
-    status: "SCRIPT_REVIEW",
-    revisionNotes: params.revisionNotes ?? existing.revisionNotes,
-  });
-
-  await updateManyAgentsState([
-    {
-      id: "script-copywriter",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: "Naskah lengkap siap diperiksa & disetujui Owner",
-    },
-    {
-      id: "script-copywriter-2",
-      status: "DONE",
-      activity: "Istirahat",
-      currentTask: "Menunggu persetujuan naskah dari Owner",
-    },
-    {
-      id: "seo-specialist-1",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: `Tagar SEO siap (${scriptRes.hashtags})`,
-    },
-    {
-      id: "qc-approval-officer",
-      status: "WAITING_APPROVAL",
-      activity: "Kerja",
-      currentTask: `Menunggu Owner menyetujui naskah ${existing.id}`,
-    },
+  const [updated] = await Promise.all([
+    updateProject(existing.id, {
+      geminiAnalysis: {
+        ...analysis,
+        selectedIdeaId: chosen.id,
+        hookIdea: scriptRes.fullScript.hook,
+        fullScript: scriptRes.fullScript,
+      },
+      caption: scriptRes.caption,
+      hashtags: scriptRes.hashtags,
+      status: "SCRIPT_REVIEW",
+      revisionNotes: params.revisionNotes ?? existing.revisionNotes,
+    }),
+    updateManyAgentsState([
+      {
+        id: "script-copywriter",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: "Naskah lengkap siap diperiksa & disetujui Owner",
+      },
+      {
+        id: "script-copywriter-2",
+        status: "DONE",
+        activity: "Istirahat",
+        currentTask: "Menunggu persetujuan naskah dari Owner",
+      },
+      {
+        id: "seo-specialist-1",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Tagar SEO siap (${scriptRes.hashtags})`,
+      },
+      {
+        id: "qc-approval-officer",
+        status: "WAITING_APPROVAL",
+        activity: "Kerja",
+        currentTask: `Menunggu Owner menyetujui naskah ${existing.id}`,
+      },
+    ]),
+    createMemo({
+      projectId: existing.id,
+      fromAgent: "Penulis Naskah & SEO",
+      toAgent: "Owner",
+      message: `Ide "${chosen.title}" dipilih! Naskah lengkap (${scriptRes.fullScript.durationSeconds} detik), caption & hashtag sudah masuk ke panel Anda. Klik Setujui Naskah untuk mulai produksi.`,
+    }),
   ]);
-
-  await createMemo({
-    projectId: existing.id,
-    fromAgent: "Nadia (Penulis Naskah) & Ilham (SEO)",
-    toAgent: "Owner",
-    message: `Ide "${chosen.title}" dipilih! Naskah lengkap (${scriptRes.fullScript.durationSeconds} detik), caption & hashtag sudah masuk ke panel Anda. Klik Setujui Naskah untuk mulai produksi.`,
-  });
 
   return { project: updated! };
 }
@@ -371,101 +374,102 @@ export async function runProductionToQcStep(params: {
       }
     : null;
 
-  const updated = await updateProject(existing.id, {
-    editedVideoUrl,
-    geminiAnalysis: nextAnalysis,
-    status: "PENDING_APPROVAL",
-  });
-
-  await updateManyAgentsState([
-    {
-      id: "audio-engineer-1",
-      status: "DONE",
-      activity: "Istirahat",
-      currentTask: "Audio VO & BGM seimbang selesai diproduksi",
-    },
-    {
-      id: "audio-engineer-2",
-      status: "DONE",
-      activity: "Ngopi",
-      currentTask: "Rehat kopi setelah mixing suara",
-    },
-    {
-      id: "motion-designer-1",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: "Motion hook & Safe Zone 9:16 selesai digabung",
-    },
-    {
-      id: "motion-designer-2",
-      status: "DONE",
-      activity: "Istirahat",
-      currentTask: "Subtitle dinamis bebas area ikon sosmed selesai",
-    },
-    {
-      id: "video-editor",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: `Hasil edit ${ffmpegPlan.durationSeconds}s diserahkan ke 4. QC`,
-    },
-    {
-      id: "video-editor-2",
-      status: "DONE",
-      activity: "Ngopi",
-      currentTask: "Menunggu hasil pemeriksaan akhir QC & Owner",
-    },
-    {
-      id: "qc-approval-officer",
-      status: "DONE",
-      activity: "Ngobrol",
-      currentTask: `Keputusan QC ${existing.id}: LOLOS -> diteruskan ke 5. Konfirmasi Upload`,
-    },
-    {
-      id: "qc-assistant",
-      status: "DONE",
-      activity: "Jalan",
-      currentTask: "Checklist Audio, Safe Zone, Typo & Pedoman: OK",
-    },
-    {
-      id: "upload-confirmation-officer",
-      status: "WAITING_APPROVAL",
-      activity: "Kerja",
-      currentTask: `Menunggu ACC eksplisit Owner untuk ${existing.id} sebelum membuka 6. Publisher`,
-    },
-    {
-      id: "tiktok-publisher",
-      status: "IDLE",
-      activity: "Istirahat",
-      currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
-      role: "6. AI Publisher [Terkunci]",
-    },
+  const [updated] = await Promise.all([
+    updateProject(existing.id, {
+      editedVideoUrl,
+      geminiAnalysis: nextAnalysis,
+      status: "PENDING_APPROVAL",
+    }),
+    updateManyAgentsState([
+      {
+        id: "audio-engineer-1",
+        status: "DONE",
+        activity: "Istirahat",
+        currentTask: "Audio VO & BGM seimbang selesai diproduksi",
+      },
+      {
+        id: "audio-engineer-2",
+        status: "DONE",
+        activity: "Ngopi",
+        currentTask: "Rehat kopi setelah mixing suara",
+      },
+      {
+        id: "motion-designer-1",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: "Motion hook & Safe Zone 9:16 selesai digabung",
+      },
+      {
+        id: "motion-designer-2",
+        status: "DONE",
+        activity: "Istirahat",
+        currentTask: "Subtitle dinamis bebas area ikon sosmed selesai",
+      },
+      {
+        id: "video-editor",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Hasil edit ${ffmpegPlan.durationSeconds}s diserahkan ke 4. QC`,
+      },
+      {
+        id: "video-editor-2",
+        status: "DONE",
+        activity: "Ngopi",
+        currentTask: "Menunggu hasil pemeriksaan akhir QC & Owner",
+      },
+      {
+        id: "qc-approval-officer",
+        status: "DONE",
+        activity: "Ngobrol",
+        currentTask: `Keputusan QC ${existing.id}: LOLOS -> diteruskan ke 5. Konfirmasi Upload`,
+      },
+      {
+        id: "qc-assistant",
+        status: "DONE",
+        activity: "Jalan",
+        currentTask: "Checklist Audio, Safe Zone, Typo & Pedoman: OK",
+      },
+      {
+        id: "upload-confirmation-officer",
+        status: "WAITING_APPROVAL",
+        activity: "Kerja",
+        currentTask: `Menunggu ACC eksplisit Owner untuk ${existing.id} sebelum membuka 6. Publisher`,
+      },
+      {
+        id: "tiktok-publisher",
+        status: "IDLE",
+        activity: "Istirahat",
+        currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
+        role: "6. AI Publisher [Terkunci]",
+      },
+    ]),
+    createMemosBatch([
+      {
+        projectId: existing.id,
+        fromAgent: "4. AI QC",
+        toAgent: "5. Konfirmasi Upload",
+        message: `Keputusan QC: LOLOS | Audio OK | Visual & Safe Zone OK | Teks/Typo OK | Pedoman Komunitas OK. ${formatAgentHandoffJson({
+          agent_step: 4,
+          agent_key: "qc",
+          status: "QC_PASSED",
+          next_agent: "konfirmasi_upload",
+          summary: `QC lolos untuk ${existing.id}`,
+        })}`,
+      },
+      {
+        projectId: existing.id,
+        fromAgent: "5. Konfirmasi Upload",
+        toAgent: "Owner (Bos Dyan)",
+        message: `${ownerConfirmationMessage}\n${formatAgentHandoffJson({
+          agent_step: 5,
+          agent_key: "konfirmasi_upload",
+          status: "WAITING_OWNER_ACC",
+          next_agent: "publisher",
+          summary: `Menunggu ACC Owner untuk ${existing.id}`,
+        })}`,
+      },
+    ]),
   ]);
-
-  await createMemo({
-    projectId: existing.id,
-    fromAgent: "4. Sinta (AI QC)",
-    toAgent: "5. Rara (Konfirmasi Upload)",
-    message: `Keputusan QC: LOLOS | Audio OK | Visual & Safe Zone OK | Teks/Typo OK | Pedoman Komunitas OK. ${formatAgentHandoffJson({
-      agent_step: 4,
-      agent_key: "qc",
-      status: "QC_PASSED",
-      next_agent: "konfirmasi_upload",
-      summary: `QC lolos untuk ${existing.id}`,
-    })}`,
-  });
-
-  await createMemo({
-    projectId: existing.id,
-    fromAgent: "5. Rara (Konfirmasi Upload)",
-    toAgent: "Owner (Bos Dyan)",
-    message: `${ownerConfirmationMessage}\n${formatAgentHandoffJson({
-      agent_step: 5,
-      agent_key: "konfirmasi_upload",
-      status: "WAITING_OWNER_ACC",
-      next_agent: "publisher",
-      summary: `Menunggu ACC Owner untuk ${existing.id}`,
-    })}`,
-  });
 
   return { project: updated! };
 }

@@ -14,10 +14,13 @@ import {
   X,
 } from "lucide-react";
 
+import { uploadGalleryVideoFile } from "@/lib/client-video-upload";
+
 interface ClipEntry {
   id: string;
   name: string;
   url: string;
+  sizeMb?: string;
 }
 
 interface NewProjectModalProps {
@@ -124,26 +127,20 @@ export function NewProjectModal({
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
+        const sizeMb = `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
         setUploadProgressText(
-          `Mengunggah klip ${i + 1}/${files.length}: ${file.name}`
+          `Mengunggah klip ${i + 1}/${files.length}: ${file.name} (${sizeMb})`
         );
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
+        const result = await uploadGalleryVideoFile(file, (pct) => {
+          setUploadProgressText(
+            `Mengunggah ${i + 1}/${files.length}: ${file.name} (${pct}%)`
+          );
         });
-        const data = (await res.json()) as {
-          url?: string;
-          error?: string;
-        };
-        if (!res.ok || !data.url) {
-          throw new Error(data.error || `Gagal mengunggah ${file.name}.`);
-        }
         uploaded.push({
           id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
           name: file.name,
-          url: data.url,
+          url: result.url,
+          sizeMb,
         });
       }
 
@@ -343,7 +340,7 @@ export function NewProjectModal({
                 <input
                   type="file"
                   multiple
-                  accept="video/*"
+                  accept="video/*,.mp4,.mov,.webm,.m4v,.3gp,.mkv"
                   className="hidden"
                   disabled={uploading || submitting}
                   onChange={(e) => {
@@ -368,7 +365,18 @@ export function NewProjectModal({
             </div>
 
             {clips.length > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/80 p-2.5">
+                {clips[0] && (
+                  <video
+                    key={clips[0].url}
+                    src={clips[0].url}
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="max-h-40 w-full rounded-lg bg-black object-contain"
+                  />
+                )}
                 {clips.map((clip, idx) => (
                   <div
                     key={clip.id}
@@ -379,6 +387,11 @@ export function NewProjectModal({
                         Klip {idx + 1}
                       </span>
                       <span className="truncate text-slate-200">{clip.name}</span>
+                      {clip.sizeMb && (
+                        <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                          {clip.sizeMb}
+                        </span>
+                      )}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <button

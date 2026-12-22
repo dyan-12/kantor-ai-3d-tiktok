@@ -140,6 +140,78 @@ export function getStorageMode(): "neon" | "local-dev" {
   return isNeonConfigured() ? "neon" : "local-dev";
 }
 
+let neonAgentsSeedVerifiedAt = 0;
+let neonAgentsSeedPromise: Promise<void> | null = null;
+const NEON_SEED_TTL_MS = 5 * 60 * 1000;
+
+async function ensureSeededOnce(): Promise<void> {
+  const db = getNeonDb();
+  if (!db) return;
+  if (Date.now() - neonAgentsSeedVerifiedAt < NEON_SEED_TTL_MS) {
+    return;
+  }
+  if (!neonAgentsSeedPromise) {
+    neonAgentsSeedPromise = (async () => {
+      try {
+        const existing = await db.select().from(agents);
+        const existingMap = new Map(existing.map((a) => [a.id, a]));
+        const missing = DEFAULT_AGENTS.filter((def) => !existingMap.has(def.id));
+
+        if (missing.length > 0) {
+          await db
+            .insert(agents)
+            .values(missing)
+            .onConflictDoNothing({ target: agents.id });
+        }
+
+        // Upgrade default appearance/room/division/SOP systemPrompt without touching user-edited name
+        const upgradePromises = [];
+        for (const def of DEFAULT_AGENTS) {
+          const cur = existingMap.get(def.id);
+          if (!cur) continue;
+          const needsUpgrade =
+            cur.floor !== def.floor ||
+            cur.room !== def.room ||
+            cur.division !== def.division ||
+            cur.systemPrompt !== def.systemPrompt ||
+            cur.shirtColor === "#334155";
+          if (needsUpgrade) {
+            upgradePromises.push(
+              db
+                .update(agents)
+                .set({
+                  floor: def.floor,
+                  room: def.room,
+                  division: def.division,
+                  systemPrompt: def.systemPrompt,
+                  role: def.id === "tiktok-publisher" ? cur.role : def.role,
+                  ...(cur.shirtColor === "#334155"
+                    ? {
+                        gender: def.gender,
+                        hairStyle: def.hairStyle,
+                        hasGlasses: def.hasGlasses,
+                        hasIdCard: def.hasIdCard,
+                        accessory: def.accessory,
+                        shirtColor: def.shirtColor,
+                      }
+                    : {}),
+                })
+                .where(eq(agents.id, def.id))
+            );
+          }
+        }
+        if (upgradePromises.length > 0) {
+          await Promise.all(upgradePromises);
+        }
+        neonAgentsSeedVerifiedAt = Date.now();
+      } finally {
+        neonAgentsSeedPromise = null;
+      }
+    })();
+  }
+  await neonAgentsSeedPromise;
+}
+
 export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
   const db = getNeonDb();
   if (!db) {
@@ -150,51 +222,7 @@ export async function ensureAgentsSeeded(): Promise<AgentRecord[]> {
     });
   }
 
-  const existing = await db.select().from(agents);
-  const existingMap = new Map(existing.map((a) => [a.id, a]));
-  const missing = DEFAULT_AGENTS.filter((def) => !existingMap.has(def.id));
-
-  if (missing.length > 0) {
-    await db
-      .insert(agents)
-      .values(missing)
-      .onConflictDoNothing({ target: agents.id });
-  }
-
-  // Upgrade default appearance/room/division/SOP systemPrompt fields automatically
-  for (const def of DEFAULT_AGENTS) {
-    const cur = existingMap.get(def.id);
-    if (!cur) continue;
-    const needsUpgrade =
-      cur.floor !== def.floor ||
-      cur.room !== def.room ||
-      cur.division !== def.division ||
-      cur.systemPrompt !== def.systemPrompt ||
-      cur.shirtColor === "#334155";
-    if (needsUpgrade) {
-      await db
-        .update(agents)
-        .set({
-          floor: def.floor,
-          room: def.room,
-          division: def.division,
-          systemPrompt: def.systemPrompt,
-          role: def.id === "tiktok-publisher" ? cur.role : def.role,
-          ...(cur.shirtColor === "#334155"
-            ? {
-                gender: def.gender,
-                hairStyle: def.hairStyle,
-                hasGlasses: def.hasGlasses,
-                hasIdCard: def.hasIdCard,
-                accessory: def.accessory,
-                shirtColor: def.shirtColor,
-              }
-            : {}),
-        })
-        .where(eq(agents.id, def.id));
-    }
-  }
-
+  await ensureSeededOnce();
   return db.select().from(agents);
 }
 
@@ -242,7 +270,7 @@ export async function updateAgentState(
     });
   }
 
-  await ensureAgentsSeeded();
+  await ensureSeededOnce();
   const updated = await db
     .update(agents)
     .set(patch)
@@ -271,24 +299,56 @@ export async function updateManyAgentsState(
     role?: string;
   }>
 ): Promise<void> {
-  for (const u of updates) {
-    await updateAgentState(u.id, {
-      status: u.status,
-      activity: u.activity,
-      currentTask: u.currentTask,
-      ...(u.role ? { role: u.role } : {}),
+  if (updates.length === 0) return;
+
+  const db = getNeonDb();
+  if (!db) {
+    await withLocalLock(async () => {
+      const store = await readLocalStore();
+      const map = new Map(updates.map((u) => [u.id, u]));
+      for (const a of store.agents) {
+        const u = map.get(a.id);
+        if (!u) continue;
+        a.status = u.status;
+        a.activity = u.activity;
+        a.currentTask = u.currentTask;
+        if (u.role) a.role = u.role;
+      }
+      await writeLocalStore(store);
     });
+    return;
   }
+
+  await ensureSeededOnce();
+  await Promise.all(
+    updates.map((u) =>
+      db
+        .update(agents)
+        .set({
+          status: u.status,
+          activity: u.activity,
+          currentTask: u.currentTask,
+          ...(u.role ? { role: u.role } : {}),
+        })
+        .where(eq(agents.id, u.id))
+    )
+  );
 }
 
-export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
+export async function resetAllAgentsToIdle(
+  excludeIds: string[] = []
+): Promise<AgentRecord[]> {
   const db = getNeonDb();
+  const excludeSet = new Set(excludeIds);
   if (!db) {
     return withLocalLock(async () => {
       const store = await readLocalStore();
       const byId = new Map(store.agents.map((a) => [a.id, a]));
       store.agents = DEFAULT_AGENTS.map((def) => {
         const cur = byId.get(def.id);
+        if (excludeSet.has(def.id) && cur) {
+          return cur;
+        }
         return {
           ...def,
           // Preserve Owner's custom character look & name across job resets
@@ -310,22 +370,24 @@ export async function resetAllAgentsToIdle(): Promise<AgentRecord[]> {
     });
   }
 
-  await ensureAgentsSeeded();
-  for (const def of DEFAULT_AGENTS) {
-    await db
-      .update(agents)
-      .set({
-        status: def.status,
-        activity: def.activity,
-        currentTask: def.currentTask,
-        role: def.role,
-        division: def.division,
-        floor: def.floor,
-        room: def.room,
-      })
-      .where(eq(agents.id, def.id));
-  }
-  return listAgents();
+  await ensureSeededOnce();
+  await Promise.all(
+    DEFAULT_AGENTS.filter((def) => !excludeSet.has(def.id)).map((def) =>
+      db
+        .update(agents)
+        .set({
+          status: def.status,
+          activity: def.activity,
+          currentTask: def.currentTask,
+          role: def.role,
+          division: def.division,
+          floor: def.floor,
+          room: def.room,
+        })
+        .where(eq(agents.id, def.id))
+    )
+  );
+  return db.select().from(agents);
 }
 
 export interface ListProjectsParams {
@@ -453,10 +515,15 @@ export async function createProject(input: {
     });
   }
 
-  const existingIds = await db.select({ id: videoProjects.id }).from(videoProjects);
+  const latestRow = await db
+    .select({ id: videoProjects.id })
+    .from(videoProjects)
+    .where(ilike(videoProjects.id, `VID-${formatMonthKey(now)}-%`))
+    .orderBy(desc(videoProjects.id))
+    .limit(1);
   const id = nextSequentialCode(
     "VID",
-    existingIds.map((r) => r.id)
+    latestRow.map((r) => r.id)
   );
   const inserted = await db
     .insert(videoProjects)
@@ -615,50 +682,73 @@ export async function listMemos(
   };
 }
 
+export async function createMemosBatch(
+  inputs: Array<{
+    projectId: string;
+    fromAgent: string;
+    toAgent: string;
+    message: string;
+  }>
+): Promise<OfficeMemoRecord[]> {
+  if (inputs.length === 0) return [];
+  const now = new Date();
+  const db = getNeonDb();
+  if (!db) {
+    return withLocalLock(async () => {
+      const store = await readLocalStore();
+      const records: OfficeMemoRecord[] = [];
+      let existingIds = store.memos.map((m) => m.id);
+      for (const item of inputs) {
+        const id = nextSequentialCode("MEMO", existingIds);
+        existingIds = [id, ...existingIds];
+        const rec: OfficeMemoRecord = {
+          id,
+          projectId: item.projectId,
+          fromAgent: item.fromAgent,
+          toAgent: item.toAgent,
+          message: item.message,
+          createdAt: now.toISOString(),
+        };
+        store.memos.unshift(rec);
+        records.push(rec);
+      }
+      await writeLocalStore(store);
+      return records;
+    });
+  }
+
+  const ym = formatMonthKey(now);
+  const latestRows = await db
+    .select({ id: officeMemos.id })
+    .from(officeMemos)
+    .where(ilike(officeMemos.id, `MEMO-${ym}-%`))
+    .orderBy(desc(officeMemos.id))
+    .limit(1);
+
+  let latestId = latestRows[0]?.id;
+  const rows = inputs.map((item, idx) => {
+    const nextId = nextSequentialCode("MEMO", latestId ? [latestId] : []);
+    latestId = nextId;
+    return {
+      id: nextId,
+      projectId: item.projectId,
+      fromAgent: item.fromAgent,
+      toAgent: item.toAgent,
+      message: item.message,
+      createdAt: new Date(now.getTime() + idx),
+    };
+  });
+
+  const inserted = await db.insert(officeMemos).values(rows).returning();
+  return inserted.map(serializeMemo);
+}
+
 export async function createMemo(input: {
   projectId: string;
   fromAgent: string;
   toAgent: string;
   message: string;
 }): Promise<OfficeMemoRecord> {
-  const now = new Date();
-  const db = getNeonDb();
-  if (!db) {
-    return withLocalLock(async () => {
-      const store = await readLocalStore();
-      const id = nextSequentialCode(
-        "MEMO",
-        store.memos.map((m) => m.id)
-      );
-      const record: OfficeMemoRecord = {
-        id,
-        projectId: input.projectId,
-        fromAgent: input.fromAgent,
-        toAgent: input.toAgent,
-        message: input.message,
-        createdAt: now.toISOString(),
-      };
-      store.memos.unshift(record);
-      await writeLocalStore(store);
-      return record;
-    });
-  }
-
-  const existingIds = await db.select({ id: officeMemos.id }).from(officeMemos);
-  const id = nextSequentialCode(
-    "MEMO",
-    existingIds.map((r) => r.id)
-  );
-  const inserted = await db
-    .insert(officeMemos)
-    .values({
-      id,
-      projectId: input.projectId,
-      fromAgent: input.fromAgent,
-      toAgent: input.toAgent,
-      message: input.message,
-      createdAt: now,
-    })
-    .returning();
-  return serializeMemo(inserted[0]);
+  const [created] = await createMemosBatch([input]);
+  return created;
 }

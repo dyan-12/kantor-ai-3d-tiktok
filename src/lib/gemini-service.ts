@@ -225,7 +225,12 @@ export async function analyzeVideoWithGemini(params: {
 
   try {
     const ai = new GoogleGenAI({ apiKey: params.apiKey });
-    const videoInline = await tryLoadVideoInlineBase64(params.rawVideoUrl);
+    // Cepat: jangan unduh video mentah eksternal ber-MB lewat server saat tahap riset 3 ide teks.
+    // Hanya baca inline bila berkas lokal kecil (< 2.5 MB).
+    const isSmallLocalUpload = params.rawVideoUrl.startsWith("/uploads/");
+    const videoInline = isSmallLocalUpload
+      ? await tryLoadVideoInlineBase64(params.rawVideoUrl)
+      : null;
 
     const promptText = [
       `Anda adalah Lead Video Analyst & Tim Riset Konten TikTok.`,

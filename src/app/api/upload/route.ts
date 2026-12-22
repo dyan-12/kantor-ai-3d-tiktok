@@ -4,8 +4,16 @@ import { put } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
 
-const ALLOWED_EXTENSIONS = new Set([".mp4", ".webm", ".mov", ".m4v", ".ogg"]);
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set([
+  ".mp4",
+  ".webm",
+  ".mov",
+  ".m4v",
+  ".ogg",
+  ".3gp",
+  ".mkv",
+]);
+const MAX_UPLOAD_BYTES = 150 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   const auth = requireOwnerSession(request);
@@ -23,15 +31,19 @@ export async function POST(request: NextRequest) {
 
     if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
-        { error: "Ukuran video harus antara 1 byte hingga 50 MB." },
+        { error: "Ukuran video harus antara 1 byte hingga 150 MB." },
         { status: 400 }
       );
     }
 
-    const ext = path.extname(file.name).toLowerCase() || ".mp4";
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
+    const rawExt = path.extname(file.name).toLowerCase();
+    const ext = rawExt || (file.type?.includes("webm") ? ".webm" : ".mp4");
+    if (!ALLOWED_EXTENSIONS.has(ext) && !file.type?.startsWith("video/")) {
       return NextResponse.json(
-        { error: "Format video tidak didukung. Gunakan MP4, WebM, MOV, M4V, atau OGG." },
+        {
+          error:
+            "Format video tidak didukung. Gunakan MP4, WebM, MOV, M4V, 3GP, MKV, atau OGG.",
+        },
         { status: 400 }
       );
     }

@@ -85,10 +85,6 @@ const ACTIVITY_PILLS: Array<{
   { key: "Jalan", dotColor: "bg-slate-400" },
 ];
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export function AgencyWorkspace() {
   const [authState, setAuthState] = useState<{
     loading: boolean;
@@ -167,6 +163,23 @@ export function AgencyWorkspace() {
 
   const searchRef = useRef(searchQuery);
   const statusRef = useRef(statusFilter);
+  const mutationEpochRef = useRef(0);
+
+  const upsertLocalProject = useCallback((project: VideoProjectRecord) => {
+    mutationEpochRef.current += 1;
+    setSnapshot((prev) => {
+      if (!prev) return prev;
+      const exists = prev.projects.some((p) => p.id === project.id);
+      const nextProjects = exists
+        ? prev.projects.map((p) => (p.id === project.id ? project : p))
+        : [project, ...prev.projects];
+      return {
+        ...prev,
+        projects: nextProjects,
+        totalProjects: exists ? prev.totalProjects : prev.totalProjects + 1,
+      };
+    });
+  }, []);
 
   useEffect(() => {
     searchRef.current = searchQuery;
@@ -248,6 +261,7 @@ export function AgencyWorkspace() {
   }, []);
 
   const fetchSnapshot = useCallback(async (manual = false) => {
+    const startEpoch = mutationEpochRef.current;
     try {
       const params = new URLSearchParams({
         limit: "25",
@@ -264,6 +278,9 @@ export function AgencyWorkspace() {
       });
       if (!res.ok) throw new Error("Gagal mengambil data agensi.");
       const data = (await res.json()) as AgencySnapshot;
+      if (!manual && mutationEpochRef.current !== startEpoch) {
+        return;
+      }
       setSnapshot(data);
 
       setSelectedProjectId((prev) => {
@@ -298,7 +315,7 @@ export function AgencyWorkspace() {
     }, 0);
     const timer = window.setInterval(() => {
       void fetchSnapshot(false);
-    }, 2500);
+    }, 5000);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(timer);
@@ -406,9 +423,10 @@ export function AgencyWorkspace() {
         throw new Error(data.error || "Gagal membuat proyek baru.");
       }
 
+      upsertLocalProject(data.project);
       setSelectedProjectId(data.project.id);
       setMobileTab("reports");
-      await fetchSnapshot(false);
+      void fetchSnapshot(false);
       setToast({
         type: data.warning ? "warning" : "success",
         text: data.warning
@@ -463,11 +481,15 @@ export function AgencyWorkspace() {
           model: geminiModel,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        project?: VideoProjectRecord;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.error || "Gagal membuat naskah dari ide terpilih.");
       }
-      await fetchSnapshot(false);
+      if (data.project) upsertLocalProject(data.project);
+      void fetchSnapshot(false);
       setToast({
         type: "success",
         text: "Laporan 2 siap! Silakan periksa & setujui naskah di panel Anda.",
@@ -491,11 +513,15 @@ export function AgencyWorkspace() {
           model: geminiModel,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        project?: VideoProjectRecord;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.error || "Gagal mencari ide baru.");
       }
-      await fetchSnapshot(false);
+      if (data.project) upsertLocalProject(data.project);
+      void fetchSnapshot(false);
     } finally {
       setBusyStage(null);
     }
@@ -529,11 +555,15 @@ export function AgencyWorkspace() {
           model: geminiModel,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        project?: VideoProjectRecord;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.error || "Gagal memproses naskah.");
       }
-      await fetchSnapshot(false);
+      if (data.project) upsertLocalProject(data.project);
+      void fetchSnapshot(false);
       setToast({
         type: "success",
         text:
@@ -579,11 +609,15 @@ export function AgencyWorkspace() {
             model: geminiModel,
           }),
         });
-        const data = (await res.json()) as { error?: string };
+        const data = (await res.json()) as {
+          project?: VideoProjectRecord;
+          error?: string;
+        };
         if (!res.ok) {
           throw new Error(data.error || `Gagal pada tahap ${step.key}.`);
         }
-        await fetchSnapshot(false);
+        if (data.project) upsertLocalProject(data.project);
+        void fetchSnapshot(false);
       }
 
       setBusyStage(null);
@@ -592,12 +626,13 @@ export function AgencyWorkspace() {
         text: "Laporan Pratinjau Siap Upload menunggu konfirmasi Anda!",
       });
     },
-    [fetchSnapshot, geminiKey, geminiModel]
+    [fetchSnapshot, geminiKey, geminiModel, upsertLocalProject]
   );
 
   async function handleSaveMetadata(
     projectId: string,
     payload: {
+      title?: string;
       caption?: string;
       hashtags?: string;
       rawVideoUrls?: string[];
@@ -609,11 +644,17 @@ export function AgencyWorkspace() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const data = (await res.json()) as { error?: string };
+    const data = (await res.json()) as {
+      project?: VideoProjectRecord;
+      error?: string;
+    };
     if (!res.ok) {
       throw new Error(data.error || "Gagal memperbarui proyek.");
     }
-    await fetchSnapshot(false);
+    if (data.project) {
+      upsertLocalProject(data.project);
+    }
+    void fetchSnapshot(false);
   }
 
   async function handleApproveAndUnlock(
@@ -627,12 +668,14 @@ export function AgencyWorkspace() {
       const approveRes = await fetch(`/api/projects/${projectId}/approve`, {
         method: "POST",
       });
-      const approveData = (await approveRes.json()) as { error?: string };
+      const approveData = (await approveRes.json()) as {
+        project?: VideoProjectRecord;
+        error?: string;
+      };
       if (!approveRes.ok) {
         throw new Error(approveData.error || "Gagal menyetujui proyek.");
       }
-      await fetchSnapshot(false);
-      await delay(900);
+      if (approveData.project) upsertLocalProject(approveData.project);
 
       setBusyStage(
         "Zeta (Publisher Terbuka) menuntaskan rilis ke jalur terpilih..."
@@ -646,6 +689,7 @@ export function AgencyWorkspace() {
         body: JSON.stringify({ platforms }),
       });
       const pubData = (await pubRes.json()) as {
+        project?: VideoProjectRecord;
         error?: string;
         dailyReport?: DailyAnalyticsReport;
       };
@@ -653,6 +697,7 @@ export function AgencyWorkspace() {
         throw new Error(pubData.error || "Gagal mengeksekusi Publisher.");
       }
 
+      if (pubData.project) upsertLocalProject(pubData.project);
       if (pubData.dailyReport) {
         const fresh = pubData.dailyReport;
         setDailyReports((prev) => [
@@ -661,7 +706,7 @@ export function AgencyWorkspace() {
         ]);
       }
 
-      await fetchSnapshot(false);
+      void fetchSnapshot(false);
       setToast({
         type: "success",
         text: "Disetujui Owner! Publisher selesai & Divisi Analisa telah memperbarui Laporan Harian.",
@@ -711,12 +756,14 @@ export function AgencyWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revisionNotes: notes }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        project?: VideoProjectRecord;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.error || "Gagal mengirim permintaan revisi.");
       }
-      await fetchSnapshot(false);
-      await delay(500);
+      if (data.project) upsertLocalProject(data.project);
       await runPipelineForProject(projectId, true);
     } finally {
       setBusyStage(null);
@@ -777,11 +824,19 @@ export function AgencyWorkspace() {
     if (!res.ok || !data.agent) {
       throw new Error(data.error || "Gagal menyimpan karakter karyawan.");
     }
+    mutationEpochRef.current += 1;
     setSelectedAgent(data.agent);
-    await fetchSnapshot(false);
+    setSnapshot((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        agents: prev.agents.map((a) => (a.id === data.agent!.id ? data.agent! : a)),
+      };
+    });
+    void fetchSnapshot(false);
     setToast({
       type: "success",
-      text: `Karakter ${data.agent.name} diperbarui dan tersimpan ke database!`,
+      text: `Karakter ${data.agent.name} diperbarui dan langsung tersinkron ke database!`,
     });
   }
 
@@ -1468,7 +1523,7 @@ export function AgencyWorkspace() {
             {/* Active Project 3-Gate Owner Report Panel */}
             {activeProject && (
               <ApprovalReportPanel
-                key={`${activeProject.id}:${activeProject.status}:${activeProject.caption}:${activeProject.hashtags}`}
+                key={`${activeProject.id}:${activeProject.title}:${activeProject.status}:${activeProject.caption}:${activeProject.hashtags}`}
                 project={activeProject}
                 busyStage={busyStage}
                 readOnly={isGuest}

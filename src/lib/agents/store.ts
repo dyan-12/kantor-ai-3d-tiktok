@@ -554,34 +554,34 @@ export async function saveWorkflowTransition(
     workflowState: nextState as unknown as Record<string, unknown>,
   };
 
-  const updated = await updateProject(existing.id, {
-    title:
-      nextState.payload.script_and_caption?.concept_title || existing.title,
-    status: projectStatus,
-    editedVideoUrl: resolvedEditedUrl,
-    caption: captionValue,
-    hashtags: hashtagsJoined,
-    revisionNotes:
-      nextState.status === "REVISION_NEEDED"
-        ? nextState.payload.revision_notes || "Perlu revisi sesuai catatan QC/Owner."
-        : existing.revisionNotes,
-    geminiAnalysis: updatedAnalysis,
-  });
-
-  await createMemo({
-    projectId: existing.id,
-    fromAgent: senderMeta.label,
-    toAgent: nextMeta ? nextMeta.label : "Owner / Selesai",
-    message: `${handoffPacket.summary} ${formatAgentHandoffJson({
-      agent_step: senderMeta.step,
-      agent_key: senderMeta.key,
-      status: nextState.status,
-      next_agent: nextMeta ? nextMeta.key : "owner",
-      summary: handoffPacket.summary.slice(0, 120),
-    })}`,
-  });
-
-  await syncAgentsActivityForWorkflow(nextState);
+  const [updated] = await Promise.all([
+    updateProject(existing.id, {
+      title:
+        nextState.payload.script_and_caption?.concept_title || existing.title,
+      status: projectStatus,
+      editedVideoUrl: resolvedEditedUrl,
+      caption: captionValue,
+      hashtags: hashtagsJoined,
+      revisionNotes:
+        nextState.status === "REVISION_NEEDED"
+          ? nextState.payload.revision_notes || "Perlu revisi sesuai catatan QC/Owner."
+          : existing.revisionNotes,
+      geminiAnalysis: updatedAnalysis,
+    }),
+    createMemo({
+      projectId: existing.id,
+      fromAgent: senderMeta.label,
+      toAgent: nextMeta ? nextMeta.label : "Owner / Selesai",
+      message: `${handoffPacket.summary} ${formatAgentHandoffJson({
+        agent_step: senderMeta.step,
+        agent_key: senderMeta.key,
+        status: nextState.status,
+        next_agent: nextMeta ? nextMeta.key : "owner",
+        summary: handoffPacket.summary.slice(0, 120),
+      })}`,
+    }),
+    syncAgentsActivityForWorkflow(nextState),
+  ]);
 
   return updated;
 }

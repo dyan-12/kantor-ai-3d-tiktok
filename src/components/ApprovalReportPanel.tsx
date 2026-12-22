@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Loader2,
   Lock,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -30,6 +31,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { uploadGalleryVideoFile } from "@/lib/client-video-upload";
 import {
   renderStoryboardHdVideo,
   triggerBrowserVideoDownload,
@@ -62,6 +64,7 @@ interface ApprovalReportPanelProps {
   onSaveMetadata: (
     projectId: string,
     payload: {
+      title?: string;
       caption?: string;
       hashtags?: string;
       rawVideoUrls?: string[];
@@ -136,6 +139,9 @@ export function ApprovalReportPanel({
 
   const [hookDraft, setHookDraft] = useState(fullScript?.hook ?? "");
   const [ctaDraft, setCtaDraft] = useState(fullScript?.cta ?? "");
+  const [titleDraft, setTitleDraft] = useState(project.title);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [savingTitle, setSavingTitle] = useState(false);
   const [caption, setCaption] = useState(project.caption);
   const [hashtags, setHashtags] = useState(project.hashtags);
   const [savingMeta, setSavingMeta] = useState(false);
@@ -345,6 +351,29 @@ export function ApprovalReportPanel({
     }
   }
 
+  async function handleSaveTitle() {
+    const trimmed = titleDraft.trim();
+    if (trimmed.length < 3 || trimmed === project.title) {
+      setTitleDraft(project.title);
+      setEditingTitle(false);
+      return;
+    }
+    setSavingTitle(true);
+    setActionError(null);
+    setMetaSavedFeedback(null);
+    try {
+      await onSaveMetadata(project.id, { title: trimmed });
+      setEditingTitle(false);
+      setMetaSavedFeedback("Nama proyek tersimpan & tersinkron ke database.");
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Gagal menyimpan nama proyek."
+      );
+    } finally {
+      setSavingTitle(false);
+    }
+  }
+
   async function handleUploadMoreClips(files: File[]) {
     if (files.length === 0) return;
     setActionError(null);
@@ -352,14 +381,8 @@ export function ApprovalReportPanel({
     try {
       const uploadedUrls: string[] = [];
       for (const file of files) {
-        const fd = new FormData();
-        fd.append("file", file);
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) {
-          throw new Error(data.error || `Gagal upload ${file.name}`);
-        }
-        uploadedUrls.push(data.url);
+        const up = await uploadGalleryVideoFile(file);
+        uploadedUrls.push(up.url);
       }
       const nextClips = [...galleryClips, ...uploadedUrls];
       await onSaveMetadata(project.id, { rawVideoUrls: nextClips });
@@ -488,17 +511,16 @@ export function ApprovalReportPanel({
       );
       if (wantsSocialUpload && generatedHdVideo?.blob) {
         try {
-          const fd = new FormData();
-          fd.append(
-            "file",
-            new File([generatedHdVideo.blob], generatedHdVideo.filename, {
+          const hdFile = new File(
+            [generatedHdVideo.blob],
+            generatedHdVideo.filename,
+            {
               type: generatedHdVideo.blob.type || "video/webm",
-            })
+            }
           );
-          const upRes = await fetch("/api/upload", { method: "POST", body: fd });
-          const upData = (await upRes.json()) as { url?: string };
-          if (upRes.ok && upData.url) {
-            await onSaveMetadata(project.id, { editedVideoUrl: upData.url });
+          const up = await uploadGalleryVideoFile(hdFile);
+          if (up.url) {
+            await onSaveMetadata(project.id, { editedVideoUrl: up.url });
           }
         } catch {
           // Non-fatal fallback to existing rawVideoUrl
@@ -573,9 +595,58 @@ export function ApprovalReportPanel({
                 </span>
               )}
             </div>
-            <h3 className="mt-2 text-base font-semibold text-slate-100">
-              {project.title}
-            </h3>
+            {editingTitle && !readOnly ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleSaveTitle();
+                    } else if (e.key === "Escape") {
+                      setTitleDraft(project.title);
+                      setEditingTitle(false);
+                    }
+                  }}
+                  className="min-w-[220px] flex-1 rounded-lg border border-sky-500/60 bg-slate-950 px-2.5 py-1 text-sm font-semibold text-slate-100 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={savingTitle}
+                  onClick={() => void handleSaveTitle()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {savingTitle ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Save className="h-3 w-3" />
+                  )}
+                  <span>Simpan</span>
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center gap-2">
+                <h3 className="text-base font-semibold text-slate-100">
+                  {project.title}
+                </h3>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTitleDraft(project.title);
+                      setEditingTitle(true);
+                    }}
+                    className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-sky-300"
+                    title="Edit nama proyek (langsung tersinkron ke database)"
+                    aria-label="Edit nama proyek"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
             {project.geminiAnalysis?.targetInstruction && (
               <p className="mt-1 text-xs text-slate-400">
                 Perintah Owner: &ldquo;{project.geminiAnalysis.targetInstruction}&rdquo;
@@ -997,7 +1068,7 @@ export function ApprovalReportPanel({
                   <input
                     type="file"
                     multiple
-                    accept="video/*"
+                    accept="video/*,.mp4,.mov,.webm,.m4v,.3gp,.mkv"
                     className="hidden"
                     disabled={uploadingGalleryClips || renderingHdPct !== null}
                     onChange={(e) => {

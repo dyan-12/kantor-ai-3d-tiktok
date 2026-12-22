@@ -30,44 +30,44 @@ export async function POST(
       );
     }
 
-    const updated = await updateProject(id, {
-      status: "APPROVED",
-    });
-
-    await updateManyAgentsState([
-      {
-        id: "upload-confirmation-officer",
-        status: "DONE",
-        activity: "Kerja",
-        currentTask: `ACC eksplisit Owner diterima untuk ${id} -> meneruskan token ke 6. Publisher`,
-      },
-      {
-        id: "qc-approval-officer",
-        status: "DONE",
-        activity: "Ngobrol",
-        currentTask: `QC disetujui Owner untuk ${id} — kunci 6. Publisher terbuka`,
-      },
-      {
-        id: "tiktok-publisher",
-        status: "WORKING",
-        activity: "Kerja",
-        currentTask: `Token ACC valid diterima — menyiapkan unggahan medsos untuk ${id}`,
-        role: "6. AI Publisher [Terbuka]",
-      },
-    ]);
-
-    await createMemo({
-      projectId: id,
-      fromAgent: "5. Rara (Konfirmasi Upload)",
-      toAgent: "6. Zeta (AI Publisher)",
-      message: `ACC OWNER DITERIMA: Token persetujuan valid dibuka untuk ${id}. Lanjutkan publikasi ke platform terpilih! ${formatAgentHandoffJson({
-        agent_step: 5,
-        agent_key: "konfirmasi_upload",
+    const [updated] = await Promise.all([
+      updateProject(id, {
         status: "APPROVED",
-        next_agent: "publisher",
-        summary: `Owner ACC proyek ${id} — buka kunci Publisher`,
-      })}`,
-    });
+      }),
+      updateManyAgentsState([
+        {
+          id: "upload-confirmation-officer",
+          status: "DONE",
+          activity: "Kerja",
+          currentTask: `ACC eksplisit Owner diterima untuk ${id} -> meneruskan token ke 6. Publisher`,
+        },
+        {
+          id: "qc-approval-officer",
+          status: "DONE",
+          activity: "Ngobrol",
+          currentTask: `QC disetujui Owner untuk ${id} — kunci 6. Publisher terbuka`,
+        },
+        {
+          id: "tiktok-publisher",
+          status: "WORKING",
+          activity: "Kerja",
+          currentTask: `Token ACC valid diterima — menyiapkan unggahan medsos untuk ${id}`,
+          role: "6. AI Publisher [Terbuka]",
+        },
+      ]),
+      createMemo({
+        projectId: id,
+        fromAgent: "5. Konfirmasi Upload",
+        toAgent: "6. AI Publisher",
+        message: `ACC OWNER DITERIMA: Token persetujuan valid dibuka untuk ${id}. Lanjutkan publikasi ke platform terpilih! ${formatAgentHandoffJson({
+          agent_step: 5,
+          agent_key: "konfirmasi_upload",
+          status: "APPROVED",
+          next_agent: "publisher",
+          summary: `Owner ACC proyek ${id} — buka kunci Publisher`,
+        })}`,
+      }),
+    ]);
 
     return NextResponse.json({ project: updated });
   } catch (err) {

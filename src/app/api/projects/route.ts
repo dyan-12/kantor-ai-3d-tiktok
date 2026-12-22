@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireOwnerSession } from "@/lib/auth";
 import {
-  createMemo,
+  createMemosBatch,
   createProject,
   listProjects,
   resetAllAgentsToIdle,
@@ -75,82 +75,88 @@ export async function POST(request: NextRequest) {
 
     const durationSec = parseDurationFromInstruction(targetInstruction);
 
-    await resetAllAgentsToIdle();
-    await updateManyAgentsState([
+    const nowIso = new Date().toISOString();
+    const initialWorkingAgents = [
       {
         id: "ceo-orchestrator",
-        status: "WORKING",
-        activity: "Kerja",
+        status: "WORKING" as const,
+        activity: "Kerja" as const,
         currentTask: `Menerima perintah "${title}" (${durationSec}s)`,
       },
       {
         id: "creative-director",
-        status: "WORKING",
-        activity: "Ngobrol",
+        status: "WORKING" as const,
+        activity: "Ngobrol" as const,
         currentTask: `Membahas konsep "${title}" bersama CEO`,
       },
       {
         id: "lobby-admin",
-        status: "DONE",
-        activity: "Jalan",
+        status: "DONE" as const,
+        activity: "Jalan" as const,
         currentTask: `Mengantar perintah baru "${title}" ke Tim Riset`,
       },
       {
         id: "tiktok-publisher",
-        status: "IDLE",
-        activity: "Istirahat",
+        status: "IDLE" as const,
+        activity: "Istirahat" as const,
         currentTask: "Terminal TERKUNCI — menunggu konfirmasi Owner",
-        role: "TikTok Publisher [Terkunci]",
+        role: "6. AI Publisher [Terkunci]",
       },
+    ];
+
+    const [, project] = await Promise.all([
+      resetAllAgentsToIdle(initialWorkingAgents.map((a) => a.id)).then(() =>
+        updateManyAgentsState(initialWorkingAgents)
+      ),
+      createProject({
+        title,
+        rawVideoUrl,
+        status: "ANALYZING",
+        geminiAnalysis: {
+          targetInstruction,
+          targetDurationSeconds: durationSec,
+          rawVideoUrls: clipList,
+          modelUsed: resolveGeminiModel(body.model),
+          summary:
+            "Perintah diterima 1. AI CEO (Lantai 3). Didelegasikan ke 2. Pembuat Naskah & Riset...",
+          hookIdea: "",
+          highlights: [],
+          agentHandoffs: [
+            {
+              agent_step: 1,
+              agent_key: "ceo",
+              status: "IN_PROGRESS",
+              next_agent: "pembuat_naskah",
+              summary: `Delegasi "${title}" (${durationSec}s${clipList.length > 0 ? `, ${clipList.length} klip galeri` : ""}) ke 2. Pembuat Naskah.`,
+              createdAt: nowIso,
+            },
+          ],
+          analyzedAt: nowIso,
+          mode: "local-fallback",
+        },
+      }),
     ]);
 
-    const nowIso = new Date().toISOString();
-    const project = await createProject({
-      title,
-      rawVideoUrl,
-      status: "ANALYZING",
-      geminiAnalysis: {
-        targetInstruction,
-        targetDurationSeconds: durationSec,
-        rawVideoUrls: clipList,
-        modelUsed: resolveGeminiModel(body.model),
-        summary: "Perintah diterima 1. AI CEO (Lantai 3). Didelegasikan ke 2. Pembuat Naskah & Riset...",
-        hookIdea: "",
-        highlights: [],
-        agentHandoffs: [
-          {
-            agent_step: 1,
-            agent_key: "ceo",
-            status: "IN_PROGRESS",
-            next_agent: "pembuat_naskah",
-            summary: `Delegasi "${title}" (${durationSec}s${clipList.length > 0 ? `, ${clipList.length} klip galeri` : ""}) ke 2. Pembuat Naskah.`,
-            createdAt: nowIso,
-          },
-        ],
-        analyzedAt: nowIso,
-        mode: "local-fallback",
+    await createMemosBatch([
+      {
+        projectId: project.id,
+        fromAgent: "Owner",
+        toAgent: "1. AI CEO",
+        message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik${clipList.length > 0 ? ` • ${clipList.length} video mentah dari galeri` : ""}).`,
       },
-    });
-
-    await createMemo({
-      projectId: project.id,
-      fromAgent: "Owner",
-      toAgent: "1. Pak Arya (AI CEO)",
-      message: `Perintah baru: "${targetInstruction}" (Target durasi: ${durationSec} detik${clipList.length > 0 ? ` • ${clipList.length} video mentah dari galeri` : ""}).`,
-    });
-
-    await createMemo({
-      projectId: project.id,
-      fromAgent: "1. Pak Arya (AI CEO)",
-      toAgent: "2. Pembuat Naskah (Nadia & Raka)",
-      message: `Status Proyek: In Progress | Delegasi Tugas: 2. Pembuat Naskah -> Susun konsep & naskah (${durationSec}s) untuk ${project.id}. ${formatAgentHandoffJson({
-        agent_step: 1,
-        agent_key: "ceo",
-        status: "IN_PROGRESS",
-        next_agent: "pembuat_naskah",
-        summary: `Delegasi proyek ${project.id} ke Pembuat Naskah`,
-      })}`,
-    });
+      {
+        projectId: project.id,
+        fromAgent: "1. AI CEO",
+        toAgent: "2. Pembuat Naskah",
+        message: `Status Proyek: In Progress | Delegasi Tugas: 2. Pembuat Naskah -> Susun konsep & naskah (${durationSec}s) untuk ${project.id}. ${formatAgentHandoffJson({
+          agent_step: 1,
+          agent_key: "ceo",
+          status: "IN_PROGRESS",
+          next_agent: "pembuat_naskah",
+          summary: `Delegasi proyek ${project.id} ke Pembuat Naskah`,
+        })}`,
+      },
+    ]);
 
     if (body.autoRunIdeas !== false) {
       const apiKey = resolveGeminiApiKey(request.headers.get("x-gemini-api-key"));

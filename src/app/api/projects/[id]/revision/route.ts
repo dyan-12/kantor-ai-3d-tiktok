@@ -31,69 +31,69 @@ export async function POST(
       return NextResponse.json({ error: "Proyek tidak ditemukan." }, { status: 404 });
     }
 
-    const updated = await updateProject(id, {
-      status: "REVISION",
-      revisionNotes,
-    });
-
-    await updateManyAgentsState([
-      {
-        id: "qc-approval-officer",
-        status: "IDLE",
-        activity: "Ngobrol",
-        currentTask: `Mengirim catatan revisi "${revisionNotes}" ke Lantai 2`,
-      },
-      {
-        id: "video-editor",
-        status: "WORKING",
-        activity: "Kerja",
-        currentTask: `Mengerjakan revisi Owner: ${revisionNotes}`,
-      },
-      {
-        id: "video-editor-2",
-        status: "WORKING",
-        activity: "Kerja",
-        currentTask: "Menyesuaikan cut timeline sesuai catatan revisi",
-      },
-      {
-        id: "motion-designer-1",
-        status: "WORKING",
-        activity: "Kerja",
-        currentTask: "Memperkuat motion hook sesuai revisi Owner",
-      },
-      {
-        id: "upload-confirmation-officer",
-        status: "DONE",
-        activity: "Ngobrol",
-        currentTask: `Meneruskan catatan revisi Owner ke 1. AI CEO: "${revisionNotes}"`,
-      },
-      {
-        id: "ceo-orchestrator",
-        status: "WORKING",
-        activity: "Kerja",
-        currentTask: `Mengembalikan revisi ${id} ke 3. Suara/Motion/Edit`,
-      },
-      {
-        id: "tiktok-publisher",
-        status: "IDLE",
-        activity: "Istirahat",
-        currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
-        role: "6. AI Publisher [Terkunci]",
-      },
-    ]);
-
-    await createMemo({
-      projectId: id,
-      fromAgent: "5. Rara (Konfirmasi Upload)",
-      toAgent: "1. Pak Arya (AI CEO) -> 3. Suara/Motion/Edit",
-      message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Dikembalikan via AI CEO ke tim Suara/Motion/Edit untuk perbaikan terstruktur. ${formatAgentHandoffJson({
-        agent_step: 5,
-        agent_key: "konfirmasi_upload",
+    const [updated] = await Promise.all([
+      updateProject(id, {
         status: "REVISION",
-        next_agent: "ceo",
-        summary: `Revisi Owner: ${revisionNotes}`,
-      })}`,
-    });
+        revisionNotes,
+      }),
+      updateManyAgentsState([
+        {
+          id: "qc-approval-officer",
+          status: "IDLE",
+          activity: "Ngobrol",
+          currentTask: `Mengirim catatan revisi "${revisionNotes}" ke Lantai 2`,
+        },
+        {
+          id: "video-editor",
+          status: "WORKING",
+          activity: "Kerja",
+          currentTask: `Mengerjakan revisi Owner: ${revisionNotes}`,
+        },
+        {
+          id: "video-editor-2",
+          status: "WORKING",
+          activity: "Kerja",
+          currentTask: "Menyesuaikan cut timeline sesuai catatan revisi",
+        },
+        {
+          id: "motion-designer-1",
+          status: "WORKING",
+          activity: "Kerja",
+          currentTask: "Memperkuat motion hook sesuai revisi Owner",
+        },
+        {
+          id: "upload-confirmation-officer",
+          status: "DONE",
+          activity: "Ngobrol",
+          currentTask: `Meneruskan catatan revisi Owner ke 1. AI CEO: "${revisionNotes}"`,
+        },
+        {
+          id: "ceo-orchestrator",
+          status: "WORKING",
+          activity: "Kerja",
+          currentTask: `Mengembalikan revisi ${id} ke 3. Suara/Motion/Edit`,
+        },
+        {
+          id: "tiktok-publisher",
+          status: "IDLE",
+          activity: "Istirahat",
+          currentTask: "Terminal TERKUNCI — menunggu token ACC dari 5. Konfirmasi Upload",
+          role: "6. AI Publisher [Terkunci]",
+        },
+      ]),
+      createMemo({
+        projectId: id,
+        fromAgent: "5. Konfirmasi Upload",
+        toAgent: "1. AI CEO -> 3. Suara/Motion/Edit",
+        message: `REVISI OWNER untuk ${id}: "${revisionNotes}". Dikembalikan via AI CEO ke tim Suara/Motion/Edit untuk perbaikan terstruktur. ${formatAgentHandoffJson({
+          agent_step: 5,
+          agent_key: "konfirmasi_upload",
+          status: "REVISION",
+          next_agent: "ceo",
+          summary: `Revisi Owner: ${revisionNotes}`,
+        })}`,
+      }),
+    ]);
 
     return NextResponse.json({ project: updated });
   } catch (err) {
