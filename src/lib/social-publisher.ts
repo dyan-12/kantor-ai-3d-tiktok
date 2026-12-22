@@ -90,6 +90,88 @@ async function publishToTikTok(
     };
 
     if (!res.ok || (data.error?.code && data.error.code !== "ok")) {
+      // Fallback automatically to FILE_UPLOAD if domain ownership for video URL isn't verified yet (e.g. external Blob / Sandbox)
+      const errCode = (data.error?.code || "").toLowerCase();
+      const errMsg = (data.error?.message || "").toLowerCase();
+      if (
+        errCode.includes("url") ||
+        errMsg.includes("ownership") ||
+        errMsg.includes("domain")
+      ) {
+        const vidRes = await fetch(videoUrl);
+        if (vidRes.ok) {
+          const arrBuf = await vidRes.arrayBuffer();
+          const videoBytes = Buffer.from(arrBuf);
+          const initUploadPayload =
+            mode === "direct"
+              ? {
+                  post_info: {
+                    title:
+                      buildCaptionWithTags(project).slice(0, 150) ||
+                      project.title,
+                    privacy_level: "PUBLIC_TO_EVERYONE",
+                    disable_duet: false,
+                    disable_comment: false,
+                    disable_stitch: false,
+                  },
+                  source_info: {
+                    source: "FILE_UPLOAD",
+                    video_size: videoBytes.length,
+                    chunk_size: videoBytes.length,
+                    total_chunk_count: 1,
+                  },
+                }
+              : {
+                  source_info: {
+                    source: "FILE_UPLOAD",
+                    video_size: videoBytes.length,
+                    chunk_size: videoBytes.length,
+                    total_chunk_count: 1,
+                  },
+                };
+
+          const initUpRes = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json; charset=UTF-8",
+            },
+            body: JSON.stringify(initUploadPayload),
+          });
+          const initUpData = (await initUpRes.json().catch(() => ({}))) as {
+            data?: { publish_id?: string; upload_url?: string };
+            error?: { code?: string; message?: string };
+          };
+          if (
+            initUpRes.ok &&
+            initUpData.data?.upload_url &&
+            (!initUpData.error?.code || initUpData.error.code === "ok")
+          ) {
+            const putRes = await fetch(initUpData.data.upload_url, {
+              method: "PUT",
+              headers: {
+                "Content-Range": `bytes 0-${videoBytes.length - 1}/${videoBytes.length}`,
+                "Content-Type": "video/mp4",
+              },
+              body: videoBytes,
+            });
+            if (putRes.ok) {
+              return {
+                platform: "tiktok",
+                label: "TikTok",
+                status: "sent",
+                externalId: initUpData.data.publish_id,
+                message:
+                  mode === "direct"
+                    ? "Berhasil dikirim ke TikTok Direct Post (via File Upload)!"
+                    : "Berhasil dikirim ke Draft/Inbox TikTok Anda (via File Upload)! Buka aplikasi TikTok di HP untuk tambah musik & tekan Post.",
+                publishedAt: now,
+              };
+            }
+          }
+        }
+      }
+
       return {
         platform: "tiktok",
         label: "TikTok",
