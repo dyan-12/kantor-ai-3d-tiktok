@@ -1695,9 +1695,9 @@ interface RoamState {
 
 const SCRATCH_TARGET = new THREE.Vector3();
 
-// Physical safety check: elevator shaft box spans x in [-1.02, 1.02], z in [0.6, 2.65]
+// Physical safety check: elevator shaft glass box spans x in [-0.92, 0.92], z in [0.68, 2.52] (padded to keep avatars clear of glass)
 function isInsideLiftShaftBox(x: number, z: number): boolean {
-  return Math.abs(x) < 1.02 && z > 0.6 && z < 2.65;
+  return Math.abs(x) < 1.18 && z > 0.5 && z < 2.72;
 }
 
 interface ObstacleBox {
@@ -1852,8 +1852,8 @@ const FLOOR_NAVMAPS: Record<
         const x = GRID_MIN_X + gx * GRID_STEP;
         const idx = gz * GRID_W + gx;
 
-        // 1. Central elevator shaft box (x in [-0.96..0.96], z in [0.65..2.6]): leaves spacious side aisles!
-        if (Math.abs(x) <= 0.96 && z >= 0.65 && z <= 2.6) {
+        // 1. Central elevator shaft box (x in [-1.16..1.16], z in [0.48..2.7]): leaves spacious side aisles & keeps shoulders off glass!
+        if (Math.abs(x) <= 1.16 && z >= 0.48 && z <= 2.7) {
           walls[idx] = 1;
           continue;
         }
@@ -1942,7 +1942,7 @@ function findObstacleFreeFloorPath(
 
   const snapOpen = (rx: number, rz: number): [number, number] => {
     if (!isBlocked(rx, rz)) return [rx, rz];
-    for (let rad = 1; rad <= 4; rad++) {
+    for (let rad = 1; rad <= 10; rad++) {
       let best: [number, number] | null = null;
       let bestDist = 1e9;
       for (let dz = -rad; dz <= rad; dz++) {
@@ -2041,7 +2041,7 @@ function findObstacleFreeFloorPath(
   }
   gridPts.reverse();
 
-  // Dense line-of-sight smoothing (0.12m samples) so shortcuts never clip any glass partition, lift shaft, chair, or desk
+  // Dense line-of-sight smoothing (0.08m samples) so shortcuts never clip any glass partition, lift shaft, chair, or desk
   const hasClearLine = (
     ax: number,
     az: number,
@@ -2049,12 +2049,12 @@ function findObstacleFreeFloorPath(
     bz: number
   ): boolean => {
     const dist = Math.hypot(bx - ax, bz - az);
-    const samples = Math.max(3, Math.ceil(dist / 0.12));
+    const samples = Math.max(4, Math.ceil(dist / 0.08));
     for (let s = 1; s < samples; s++) {
       const u = s / samples;
       const wx = ax + (bx - ax) * u;
       const wz = az + (bz - az) * u;
-      if (isInsideLiftShaftBox(wx, wz)) return false;
+      if (Math.abs(wx) < 1.24 && wz > 0.48 && wz < 2.76) return false;
       const gx = clampX(Math.round((wx - GRID_MIN_X) / GRID_STEP));
       const gz = clampZ(Math.round((wz - GRID_MIN_Z) / GRID_STEP));
       if (isBlocked(gx, gz)) return false;
@@ -2113,30 +2113,39 @@ function buildDoorAwarePath(
     return steps;
   }
 
-  // Leg 1: Walk cleanly around furniture/walls to Lift Waiting Area on fromFloor
-  for (const pt of findObstacleFreeFloorPath(
+  // Leg 1: Walk cleanly around furniture/walls to the front of the Lift Door on fromFloor
+  const liftWaitFront = new THREE.Vector3(0, FLOOR_Y[fromFloor], 3.05);
+  const leg1Pts = findObstacleFreeFloorPath(
     fromFloor,
     fromPos.x,
     fromPos.z,
     0,
     3.05
-  )) {
+  );
+  for (const pt of leg1Pts) {
     steps.push({ pos: pt, kind: "walk" });
   }
-  if (steps.length > 0) {
-    steps[steps.length - 1] = {
-      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 3.05),
-      kind: "board_lift",
-    };
-  } else {
+  // If starting behind/beside the lift shaft with no safe direct front approach yet, guarantee side-aisle clearance corner first
+  if (steps.length === 0 && (fromPos.z < 2.8 || Math.abs(fromPos.x) > 1.2)) {
+    const aisleX = fromPos.x >= 0 ? 1.55 : -1.55;
     steps.push({
-      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 3.05),
-      kind: "board_lift",
+      pos: new THREE.Vector3(aisleX, FLOOR_Y[fromFloor], 3.05),
+      kind: "walk",
     });
   }
+  if (steps.length > 0) {
+    const last = steps[steps.length - 1];
+    if (Math.hypot(last.pos.x - 0, last.pos.z - 3.05) < 0.3) {
+      steps[steps.length - 1] = { pos: liftWaitFront, kind: "board_lift" };
+    } else {
+      steps.push({ pos: liftWaitFront, kind: "board_lift" });
+    }
+  } else {
+    steps.push({ pos: liftWaitFront, kind: "board_lift" });
+  }
 
-  // Leg 2: After exiting lift at z = 2.95 on toFloor, route cleanly around all chairs/sofas/desks to target
-  for (const pt of findObstacleFreeFloorPath(toFloor, 0, 2.95, toPos.x, toPos.z)) {
+  // Leg 2: After exiting lift at z = 3.05 on toFloor, route cleanly around all chairs/sofas/desks to target
+  for (const pt of findObstacleFreeFloorPath(toFloor, 0, 3.05, toPos.x, toPos.z)) {
     steps.push({ pos: pt, kind: "walk" });
   }
   return steps;
@@ -2521,7 +2530,17 @@ function OfficeWorldSimulation({
           roam.finalFloor
         );
         roam.hasPendingMove = false;
+        roam.stuckTicks = 0;
       }
+    } else if (roam.phase === "WALKING") {
+      roam.waypoints = buildDoorAwarePath(
+        roam.pos,
+        roam.currentFloor,
+        roam.finalPos,
+        roam.finalFloor
+      );
+      roam.hasPendingMove = false;
+      roam.stuckTicks = 0;
     }
   }
 
@@ -2839,42 +2858,47 @@ function OfficeWorldSimulation({
           }
 
           const arrived = moveToward(roam.pos, nextWp.pos, WALK_SPEED * dt);
-          if (
-            nextWp.kind !== "board_lift" &&
-            isInsideLiftShaftBox(roam.pos.x, roam.pos.z)
-          ) {
-            roam.pos.x = roam.pos.x >= 0 ? 1.45 : -1.45;
+          if (isInsideLiftShaftBox(roam.pos.x, roam.pos.z)) {
+            const sideSign = roam.pos.x >= 0 ? 1 : -1;
+            roam.pos.x = sideSign * 1.45;
+            if (nextWp.kind === "board_lift") {
+              roam.waypoints.unshift({
+                pos: new THREE.Vector3(sideSign * 1.48, FLOOR_Y[roam.currentFloor], 3.05),
+                kind: "walk",
+              });
+            }
           }
-          if (nextWp.kind !== "board_lift") {
-            resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
-          }
+          resolveFloorObstacles(roam.currentFloor, roam.pos, roam.finalPos);
 
+          const distMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
           const distAfter = Math.hypot(
             nextWp.pos.x - roam.pos.x,
             nextWp.pos.z - roam.pos.z
           );
           // Only animate legs when genuinely making net forward progress toward the waypoint!
-          if (distBefore - distAfter > 0.0005) {
+          if (distMoved > 0.001 && distBefore - distAfter > 0.0005) {
             walkingNow = true;
             roam.stridePhase += dt * 5.6;
             roam.stuckTicks = 0;
           } else {
             walkingNow = false;
             roam.stuckTicks = (roam.stuckTicks ?? 0) + 1;
-            if ((roam.stuckTicks ?? 0) > 6) {
+            if ((roam.stuckTicks ?? 0) > 18) {
               roam.stuckTicks = 0;
-              if (roam.waypoints.length > 1) {
-                roam.waypoints.shift();
-              } else if (nextWp.kind === "board_lift") {
+              if (nextWp.kind === "board_lift" && roam.pos.z >= 2.75 && Math.abs(roam.pos.x) <= 0.9) {
                 roam.waypoints.shift();
                 if (roam.finalFloor !== roam.currentFloor) {
                   roam.waitSlotIdx = undefined;
                   roam.phase = "WAITING_LIFT";
                 }
               } else {
-                roam.pos.copy(roam.finalPos);
-                roam.phase =
-                  roam.finalPose === "standing" ? "AT_SPOT" : "SITTING_DOWN";
+                // Re-plan cleanly around obstacles/lift instead of dropping corner waypoints!
+                roam.waypoints = buildDoorAwarePath(
+                  roam.pos,
+                  roam.currentFloor,
+                  roam.finalPos,
+                  roam.finalFloor
+                );
               }
             }
           }
@@ -2882,6 +2906,7 @@ function OfficeWorldSimulation({
           // When close to a seated destination, sit straight down without walking in place!
           if (
             roam.waypoints.length === 1 &&
+            nextWp.kind !== "board_lift" &&
             roam.finalPose !== "standing" &&
             Math.hypot(
               roam.finalPos.x - roam.pos.x,
@@ -2953,11 +2978,29 @@ function OfficeWorldSimulation({
           ) {
             const [sx, sz] =
               ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx] ?? [0, 0];
-            SCRATCH_TARGET.set(sx, FLOOR_Y[roam.currentFloor], 1.6 + sz);
-            roam.rotY = Math.PI;
-            const inLift = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+            // Funnel cleanly through the open center elevator doorway before stepping to outer cabin slots
+            const needsDoorFunnel =
+              roam.pos.z > 2.55 && Math.abs(roam.pos.x) > 0.45;
+            if (needsDoorFunnel) {
+              SCRATCH_TARGET.set(
+                THREE.MathUtils.clamp(sx, -0.35, 0.35),
+                FLOOR_Y[roam.currentFloor],
+                2.66
+              );
+            } else {
+              SCRATCH_TARGET.set(sx, FLOOR_Y[roam.currentFloor], 1.6 + sz);
+            }
+            const dxLift = SCRATCH_TARGET.x - roam.pos.x;
+            const dzLift = SCRATCH_TARGET.z - roam.pos.z;
+            if (Math.hypot(dxLift, dzLift) > 0.04) {
+              roam.rotY = Math.atan2(dxLift, dzLift);
+            } else {
+              roam.rotY = Math.PI;
+            }
+            const reachedTarget = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
+            const inLift = !needsDoorFunnel && reachedTarget;
             const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
-            walkingNow = stepMoved > 0.0005;
+            walkingNow = !inLift && stepMoved > 0.0005;
             if (walkingNow) roam.stridePhase += dt * 5.2;
             if (inLift) {
               walkingNow = false;
@@ -3032,7 +3075,7 @@ function OfficeWorldSimulation({
         const slotX = myPassenger
           ? ELEVATOR_CABIN_SLOTS[myPassenger.slotIdx][0] * 0.65
           : 0;
-        SCRATCH_TARGET.set(slotX, FLOOR_Y[roam.currentFloor], 2.95);
+        SCRATCH_TARGET.set(slotX, FLOOR_Y[roam.currentFloor], 3.05);
         roam.rotY = 0;
         const exited = moveToward(roam.pos, SCRATCH_TARGET, WALK_SPEED * dt);
         const stepMoved = Math.hypot(roam.pos.x - prevX, roam.pos.z - prevZ);
@@ -3046,6 +3089,13 @@ function OfficeWorldSimulation({
             const q = roam.queuedMove;
             roam.queuedMove = undefined;
             scheduleMove(roam, q.pos, q.floor, q.rotY, q.pose, q.prop, q.watchTv);
+          } else {
+            roam.waypoints = buildDoorAwarePath(
+              roam.pos,
+              roam.currentFloor,
+              roam.finalPos,
+              roam.finalFloor
+            );
           }
         }
       } else if (roam.phase === "SITTING_DOWN") {
