@@ -131,8 +131,8 @@ const WORK_SPOTS: Record<string, WorkSpot> = {
   "tiktok-publisher": { position: [6.3, 0, 3.1], rotationY: -Math.PI / 2, pose: "desk" },
 
   // Operasional, Game, Pantry & Lounge — ALL lounge spots align 1:1 with actual 3D seats!
-  "game-break-1": { position: [-7.35, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
-  "game-break-2": { position: [-5.45, 6.4, -2.1], rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+  "game-break-1": { position: [-7.45, 6.4, -2.1], rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  "game-break-2": { position: [-5.35, 6.4, -2.1], rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
   "lounge-coffee-1": { position: [-3.65, 3.2, 5.0], rotationY: 0.15, pose: "lounge", prop: "coffee" },
   "pantry-eat-1": { position: [3.8, 3.2, 5.85], rotationY: Math.PI, pose: "lounge", prop: "food", watchTv: true },
   "rest-break-1": { position: [5.39, 0, 5.1], rotationY: Math.PI, pose: "lounge", prop: "tablet", watchTv: true },
@@ -155,24 +155,22 @@ const PINGPONG_1V1_SLOTS: BreakSpotDef[] = [
 ];
 
 const PINGPONG_2V2_SLOTS: BreakSpotDef[] = [
-  { position: [-7.35, 6.4, -2.48], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
-  { position: [-7.35, 6.4, -1.72], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
-  { position: [-5.45, 6.4, -2.48], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
-  { position: [-5.45, 6.4, -1.72], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-7.45, 6.4, -2.48], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-7.45, 6.4, -1.72], floor: 3, rotationY: Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-5.35, 6.4, -2.48], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
+  { position: [-5.35, 6.4, -1.72], floor: 3, rotationY: -Math.PI / 2, pose: "standing", prop: "paddle" },
 ];
 
-// Spectator & non-pingpong game spots for anyone waiting to play next match
+// Waiting/spectator spots: cleanly seated on 3-Seater Gaming Sofa or standing behind/at Arcade (NEVER 3v3 at table flanks!)
 const GAME_SPECTATOR_SLOTS: BreakSpotDef[] = [
-  { position: [-7.15, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-  { position: [-6.4, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-  { position: [-5.65, 6.4, -0.78], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-  { position: [-7.15, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
-  { position: [-6.4, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
-  { position: [-5.65, 6.4, -3.45], floor: 3, rotationY: 0, pose: "standing", prop: "none" },
-  { position: [-7.25, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // Gaming Sofa Seat 1
-  { position: [-6.35, 6.4, 0.3], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none" }, // Gaming Sofa Seat 2
-  { position: [-7.55, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
-  { position: [-6.65, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" },
+  { position: [-7.39, 6.4, 0.35], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none" }, // Gaming Sofa 1 (sitting & watching)
+  { position: [-6.65, 6.4, 0.35], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "none" }, // Gaming Sofa 2 (sitting & watching)
+  { position: [-5.91, 6.4, 0.35], floor: 3, rotationY: Math.PI, pose: "lounge", prop: "tablet" }, // Gaming Sofa 3 (sitting & watching)
+  { position: [-7.3, 6.4, -0.55], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" }, // Standing spectator front-left
+  { position: [-6.4, 6.4, -0.55], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" }, // Standing spectator front-mid
+  { position: [-5.5, 6.4, -0.55], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" }, // Standing spectator front-right
+  { position: [-7.55, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" }, // Arcade 1
+  { position: [-6.65, 6.4, -5.0], floor: 3, rotationY: Math.PI, pose: "standing", prop: "none" }, // Arcade 2
 ];
 
 // Every single "lounge" sitting spot matches an exact 3D stool, dining chair, or sofa seat with zero overlap!
@@ -1192,9 +1190,9 @@ const HumanAvatar = memo(function HumanAvatar({
           headRef.current.rotation.x = 0.28 + Math.sin(t * 1.5) * 0.03;
           headRef.current.rotation.y = Math.sin(t * 1.2) * 0.08;
         }
-      } else if (motion.prop === "paddle" || agent.activity === "Main Game") {
+      } else if (motion.prop === "paddle") {
         // ONLY swing paddle when BOTH sides have real players at the table; otherwise hold calmly at rest
-        if (motion.pingPongLive && motion.prop === "paddle") {
+        if (motion.pingPongLive) {
           if (rightArmRef.current) {
             rightArmRef.current.rotation.x = -0.88 + Math.sin(t * 5.2) * 0.42;
           }
@@ -1696,29 +1694,6 @@ interface RoamState {
 
 const SCRATCH_TARGET = new THREE.Vector3();
 
-function getDoorForPosition(floor: number, pos: THREE.Vector3): RoomDoorDef | null {
-  if (Math.abs(pos.x) <= 1.6 || pos.z > 3.7) return null; // Already in corridor or front open balcony
-  if (floor === 3 && pos.x < -1.6 && pos.z < -0.65 && pos.x > -4.85) {
-    return ROOM_DOORS[0]; // CEO Privacy door
-  }
-  if (floor === 3 && pos.x < -1.6) {
-    return ROOM_DOORS[1]; // L3 left front / game exit via strategi door
-  }
-  if (floor === 3 && pos.x > 1.6 && pos.z < -2.1) {
-    return ROOM_DOORS[2]; // Ruang Karaoke door (z = -4.2)
-  }
-  if (floor === 3 && pos.x > 1.6) return ROOM_DOORS[3]; // Studio Suara door (z = 0.9)
-  if (floor === 2 && pos.x < -1.6) return ROOM_DOORS[4];
-  if (floor === 2 && pos.x > 1.6) return ROOM_DOORS[5];
-  if (floor === 1 && pos.x < -1.6) return ROOM_DOORS[6];
-  if (floor === 1 && pos.x > 1.6) return ROOM_DOORS[7];
-  return null;
-}
-
-function corridorLaneX(x: number): number {
-  return x >= 0 ? 1.25 : -1.25;
-}
-
 // Physical safety check: elevator shaft box spans x in [-1.02, 1.02], z in [0.6, 2.65]
 function isInsideLiftShaftBox(x: number, z: number): boolean {
   return Math.abs(x) < 1.02 && z > 0.6 && z < 2.65;
@@ -1797,8 +1772,8 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
     { floor: 3, minX: -7.25, maxX: -5.55, minZ: -2.75, maxZ: -1.45 },
     // L3 Arcade cabinets
     { floor: 3, minX: -7.95, maxX: -6.25, minZ: -6.25, maxZ: -5.35 },
-    // L3 Gaming sofa [-6.8, 0.3]
-    { floor: 3, minX: -8.0, maxX: -5.6, minZ: -0.18, maxZ: 0.82 },
+    // L3 Gaming sofa [-6.65, 0.35] (3-seater width 2.65)
+    { floor: 3, minX: -8.05, maxX: -5.25, minZ: -0.1, maxZ: 0.85 },
     // L3 Karaoke speakers + mic stand + sofa [4.95, -3.25]
     { floor: 3, minX: 2.75, maxX: 3.55, minZ: -6.5, maxZ: -5.8 },
     { floor: 3, minX: 6.35, maxX: 7.15, minZ: -6.5, maxZ: -5.8 },
@@ -1826,13 +1801,13 @@ const FLOOR_OBSTACLES: ObstacleBox[] = (() => {
   return boxes;
 })();
 
-// Push a walking employee smoothly outside any desk or table AABB (except right at their target chair/seat)
+// Push a walking employee gently out of distant furniture (skipping own start/destination seats)
 function resolveFloorObstacles(
   floor: number,
   pos: THREE.Vector3,
   destPos: THREE.Vector3
 ) {
-  if (Math.hypot(pos.x - destPos.x, pos.z - destPos.z) < 0.72) return;
+  if (Math.hypot(pos.x - destPos.x, pos.z - destPos.z) < 0.88) return;
   for (const box of FLOOR_OBSTACLES) {
     if (box.floor !== floor) continue;
     if (
@@ -1854,90 +1829,242 @@ function resolveFloorObstacles(
   }
 }
 
-// Aisle helper inside rooms so characters walk between desk rows instead of cutting across desks
-function appendRoomAisleExit(
-  steps: WaypointStep[],
-  floor: number,
-  fromPos: THREE.Vector3,
-  door: RoomDoorDef
-) {
-  const y = FLOOR_Y[floor];
-  if (floor === 3 && fromPos.x < -4.85 && fromPos.z < -0.65) {
-    steps.push({ pos: new THREE.Vector3(-5.8, y, 0.55), kind: "walk" });
-  } else if (floor === 3 && fromPos.x > 1.6 && fromPos.z >= -2.1) {
-    // Studio Suara desks at x=6.4 -> clear vertical aisle x=4.6 before door
-    steps.push({ pos: new THREE.Vector3(4.6, y, fromPos.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
-  } else if (floor === 3 && fromPos.x > 1.6 && fromPos.z < -2.1) {
-    // Ruang Karaoke -> clear behind/front of sofa at z=-4.2
-    if (fromPos.z > -3.5) {
-      steps.push({ pos: new THREE.Vector3(fromPos.x, y, -2.55), kind: "walk" });
+// Fast 0.5m-resolution 2D A* pathfinder per floor so characters ALWAYS walk around chairs, sofas, desks, tables, walls & lift shaft
+const GRID_STEP = 0.5;
+const GRID_MIN_X = -8.0;
+const GRID_MIN_Z = -6.25;
+const GRID_W = 33; // [-8.0 .. +8.0]
+const GRID_H = 26; // [-6.25 .. +6.25]
+
+const FLOOR_NAVMAPS: Record<
+  number,
+  { walls: Uint8Array; furniture: Uint8Array }
+> = (() => {
+  const result: Record<number, { walls: Uint8Array; furniture: Uint8Array }> = {};
+  for (const fl of [1, 2, 3]) {
+    const walls = new Uint8Array(GRID_W * GRID_H);
+    const furniture = new Uint8Array(GRID_W * GRID_H);
+    const doors = ROOM_DOORS.filter((d) => d.floor === fl);
+
+    for (let gz = 0; gz < GRID_H; gz++) {
+      const z = GRID_MIN_Z + gz * GRID_STEP;
+      for (let gx = 0; gx < GRID_W; gx++) {
+        const x = GRID_MIN_X + gx * GRID_STEP;
+        const idx = gz * GRID_W + gx;
+
+        // 1. Central elevator shaft
+        if (Math.abs(x) <= 1.08 && z >= 0.55 && z <= 2.65) {
+          walls[idx] = 1;
+          continue;
+        }
+        // 2. Corridor glass partitions with doorway cutouts
+        if ((Math.abs(x + 1.6) < 0.34 || Math.abs(x - 1.6) < 0.34) && z <= 3.7) {
+          const side = x < 0 ? "left" : "right";
+          const inDoorway = doors.some(
+            (d) => d.side === side && Math.abs(z - d.z) <= 0.62
+          );
+          if (!inDoorway) {
+            walls[idx] = 1;
+            continue;
+          }
+        }
+        // 3. Front balcony glass dividers (open mouth |x| <= 1.45)
+        if (Math.abs(z - 3.7) < 0.34 && Math.abs(x) > 1.45) {
+          walls[idx] = 1;
+          continue;
+        }
+        // 4. L3 CEO Privacy walls & Karaoke glass divider (keeping x=-5.0 aisle beside Pingpong clear!)
+        if (fl === 3) {
+          if (x >= -4.82 && x <= -4.35 && z <= -0.45) {
+            walls[idx] = 1;
+            continue;
+          }
+          if (Math.abs(z + 0.65) < 0.32 && x >= -4.95 && x <= -1.4) {
+            walls[idx] = 1;
+            continue;
+          }
+          if (Math.abs(z + 2.1) < 0.32 && x >= 1.4) {
+            walls[idx] = 1;
+            continue;
+          }
+        }
+
+        // 5. All chairs, bar stools, dining chairs, sofas, desks, tables, speakers & dispensers
+        for (const box of FLOOR_OBSTACLES) {
+          if (box.floor !== fl) continue;
+          if (
+            x >= box.minX - 0.1 &&
+            x <= box.maxX + 0.1 &&
+            z >= box.minZ - 0.1 &&
+            z <= box.maxZ + 0.1
+          ) {
+            furniture[idx] = 1;
+            break;
+          }
+        }
+      }
     }
-    steps.push({ pos: new THREE.Vector3(2.8, y, door.z), kind: "walk" });
-  } else if (floor === 2) {
-    // L2 Editing (-6.4) & Motion (+6.4) -> step into center room aisle ±4.6
-    const aisleX = fromPos.x < 0 ? -4.6 : 4.6;
-    steps.push({ pos: new THREE.Vector3(aisleX, y, fromPos.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(aisleX, y, door.z), kind: "walk" });
-  } else if (floor === 1 && fromPos.x < -1.6) {
-    // L1 Riset desks at z=-2.8 (facing +Z) & z=-0.4 (facing -Z) -> central row aisle z=-1.55
-    const aisleZ = fromPos.z < -1.6 ? -3.55 : 0.65;
-    steps.push({ pos: new THREE.Vector3(fromPos.x, y, aisleZ), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(-2.35, y, aisleZ), kind: "walk" });
-  } else if (floor === 1 && fromPos.x > 1.6) {
-    // L1 SEO/QC -> clear horizontal aisles (z=-3.55, z=0.65) & vertical aisle x=4.6
-    const aisleZ = fromPos.z < -1.6 ? -3.55 : fromPos.z < 1.2 ? 0.65 : 0.65;
-    if (fromPos.z > 2.6) {
-      // Publisher at [6.3, 0, 3.1] -> aisle x=4.7 first
-      steps.push({ pos: new THREE.Vector3(4.7, y, fromPos.z), kind: "walk" });
-      steps.push({ pos: new THREE.Vector3(4.7, y, 0.65), kind: "walk" });
-    } else {
-      steps.push({ pos: new THREE.Vector3(fromPos.x, y, aisleZ), kind: "walk" });
-      steps.push({ pos: new THREE.Vector3(4.6, y, aisleZ), kind: "walk" });
-    }
-    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
+    result[fl] = { walls, furniture };
   }
+  return result;
+})();
+
+function findObstacleFreeFloorPath(
+  floor: number,
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number
+): THREE.Vector3[] {
+  const nav = FLOOR_NAVMAPS[floor];
+  if (!nav) return [new THREE.Vector3(toX, FLOOR_Y[floor], toZ)];
+
+  const y = FLOOR_Y[floor];
+  const clampX = (gx: number) => Math.max(0, Math.min(GRID_W - 1, gx));
+  const clampZ = (gz: number) => Math.max(0, Math.min(GRID_H - 1, gz));
+  const sx = clampX(Math.round((fromX - GRID_MIN_X) / GRID_STEP));
+  const sz = clampZ(Math.round((fromZ - GRID_MIN_Z) / GRID_STEP));
+  const tx = clampX(Math.round((toX - GRID_MIN_X) / GRID_STEP));
+  const tz = clampZ(Math.round((toZ - GRID_MIN_Z) / GRID_STEP));
+
+  const isBlocked = (gx: number, gz: number): boolean => {
+    const idx = gz * GRID_W + gx;
+    if (nav.walls[idx]) return true;
+    if (!nav.furniture[idx]) return false;
+    const wx = GRID_MIN_X + gx * GRID_STEP;
+    const wz = GRID_MIN_Z + gz * GRID_STEP;
+    // Allow stepping right out of start seat OR into target seat, never through other chairs/sofas/tables!
+    if (Math.hypot(wx - fromX, wz - fromZ) < 0.72) return false;
+    if (Math.hypot(wx - toX, wz - toZ) < 0.85) return false;
+    return true;
+  };
+
+  const total = GRID_W * GRID_H;
+  const gScore = new Float32Array(total).fill(1e9);
+  const fScore = new Float32Array(total).fill(1e9);
+  const parent = new Int16Array(total).fill(-1);
+  const closed = new Uint8Array(total);
+
+  const startIdx = sz * GRID_W + sx;
+  const goalIdx = tz * GRID_W + tx;
+  gScore[startIdx] = 0;
+  fScore[startIdx] = Math.hypot(tx - sx, tz - sz);
+  const open: number[] = [startIdx];
+
+  const DIRS: Array<[number, number, number]> = [
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, 1.414],
+    [1, -1, 1.414],
+    [-1, 1, 1.414],
+    [-1, -1, 1.414],
+  ];
+
+  let found = false;
+  while (open.length > 0) {
+    let bestPos = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (fScore[open[i]] < fScore[open[bestPos]]) bestPos = i;
+    }
+    const cur = open[bestPos];
+    open[bestPos] = open[open.length - 1];
+    open.pop();
+
+    if (cur === goalIdx) {
+      found = true;
+      break;
+    }
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+
+    const cx = cur % GRID_W;
+    const cz = Math.floor(cur / GRID_W);
+
+    for (const [dx, dz, cost] of DIRS) {
+      const nx = cx + dx;
+      const nz = cz + dz;
+      if (nx < 0 || nx >= GRID_W || nz < 0 || nz >= GRID_H) continue;
+      const nIdx = nz * GRID_W + nx;
+      if (closed[nIdx] || isBlocked(nx, nz)) continue;
+      // Prevent diagonal corner clipping across walls or furniture
+      if (dx !== 0 && dz !== 0 && (isBlocked(cx + dx, cz) || isBlocked(cx, cz + dz))) {
+        continue;
+      }
+      const nextG = gScore[cur] + cost;
+      if (nextG < gScore[nIdx]) {
+        parent[nIdx] = cur;
+        gScore[nIdx] = nextG;
+        fScore[nIdx] = nextG + Math.hypot(tx - nx, tz - nz);
+        open.push(nIdx);
+      }
+    }
+  }
+
+  if (!found) {
+    return [new THREE.Vector3(toX, y, toZ)];
+  }
+
+  const gridPts: Array<[number, number]> = [];
+  let trace = goalIdx;
+  while (trace !== -1 && trace !== startIdx) {
+    gridPts.push([trace % GRID_W, Math.floor(trace / GRID_W)]);
+    trace = parent[trace];
+  }
+  gridPts.reverse();
+
+  // Line-of-sight path smoothing so employees walk clean natural straight segments around corners
+  const hasClearLine = (
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number
+  ): boolean => {
+    const dist = Math.hypot(bx - ax, bz - az);
+    const samples = Math.max(2, Math.ceil(dist / 0.25));
+    for (let s = 1; s < samples; s++) {
+      const u = s / samples;
+      const wx = ax + (bx - ax) * u;
+      const wz = az + (bz - az) * u;
+      const gx = clampX(Math.round((wx - GRID_MIN_X) / GRID_STEP));
+      const gz = clampZ(Math.round((wz - GRID_MIN_Z) / GRID_STEP));
+      if (isBlocked(gx, gz)) return false;
+    }
+    return true;
+  };
+
+  const worldPts = gridPts.map(([gx, gz], idx) =>
+    idx === gridPts.length - 1
+      ? new THREE.Vector3(toX, y, toZ)
+      : new THREE.Vector3(GRID_MIN_X + gx * GRID_STEP, y, GRID_MIN_Z + gz * GRID_STEP)
+  );
+
+  if (worldPts.length <= 1) return worldPts;
+
+  const smoothed: THREE.Vector3[] = [];
+  let anchorX = fromX;
+  let anchorZ = fromZ;
+  let cursor = 0;
+  while (cursor < worldPts.length) {
+    let furthest = cursor;
+    for (let j = worldPts.length - 1; j > cursor; j--) {
+      if (hasClearLine(anchorX, anchorZ, worldPts[j].x, worldPts[j].z)) {
+        furthest = j;
+        break;
+      }
+    }
+    const chosen = worldPts[furthest];
+    smoothed.push(chosen);
+    anchorX = chosen.x;
+    anchorZ = chosen.z;
+    cursor = furthest + 1;
+  }
+
+  return smoothed;
 }
 
-function appendRoomAisleEntry(
-  steps: WaypointStep[],
-  floor: number,
-  toPos: THREE.Vector3,
-  door: RoomDoorDef
-) {
-  const y = FLOOR_Y[floor];
-  if (floor === 3 && toPos.x < -4.85 && toPos.z < -0.65) {
-    steps.push({ pos: new THREE.Vector3(-5.8, y, 0.55), kind: "walk" });
-  } else if (floor === 3 && toPos.x > 1.6 && toPos.z >= -2.1) {
-    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(4.6, y, toPos.z), kind: "walk" });
-  } else if (floor === 3 && toPos.x > 1.6 && toPos.z < -2.1) {
-    steps.push({ pos: new THREE.Vector3(2.8, y, door.z), kind: "walk" });
-    if (toPos.z > -3.5) {
-      steps.push({ pos: new THREE.Vector3(toPos.x, y, -2.55), kind: "walk" });
-    }
-  } else if (floor === 2) {
-    const aisleX = toPos.x < 0 ? -4.6 : 4.6;
-    steps.push({ pos: new THREE.Vector3(aisleX, y, door.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(aisleX, y, toPos.z), kind: "walk" });
-  } else if (floor === 1 && toPos.x < -1.6) {
-    const aisleZ = toPos.z < -1.6 ? -3.55 : 0.65;
-    steps.push({ pos: new THREE.Vector3(-2.35, y, aisleZ), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(toPos.x, y, aisleZ), kind: "walk" });
-  } else if (floor === 1 && toPos.x > 1.6) {
-    const aisleZ = toPos.z < -1.6 ? -3.55 : 0.65;
-    steps.push({ pos: new THREE.Vector3(4.6, y, door.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(4.6, y, aisleZ), kind: "walk" });
-    if (toPos.z > 2.6) {
-      steps.push({ pos: new THREE.Vector3(4.7, y, toPos.z), kind: "walk" });
-    } else {
-      steps.push({ pos: new THREE.Vector3(toPos.x, y, aisleZ), kind: "walk" });
-    }
-  }
-}
-
-// Strict non-clipping path through exact room aisles, room doors, front balcony corridor mouth, and corridor lanes
-// Guaranteed NEVER to cut through desks, tables, elevator shaft, or glass walls!
+// Strict non-clipping path combining 2D A* obstacle-free routing & 5-person Lift transfer
 function buildDoorAwarePath(
   fromPos: THREE.Vector3,
   fromFloor: number,
@@ -1945,74 +2072,45 @@ function buildDoorAwarePath(
   toFloor: number
 ): WaypointStep[] {
   const steps: WaypointStep[] = [];
-  const fromDoor = getDoorForPosition(fromFloor, fromPos);
-  const toDoor = getDoorForPosition(toFloor, toPos);
-
-  const exitX = corridorLaneX(fromPos.x);
-  const entryX = corridorLaneX(toPos.x);
-
-  let curLaneX = exitX;
-  let curLaneZ = fromPos.z;
-
-  // Step 1: Exit starting zone cleanly via room aisles & exact doorway
-  if (fromDoor) {
-    const insideX = fromDoor.side === "left" ? -2.25 : 2.25;
-    appendRoomAisleExit(steps, fromFloor, fromPos, fromDoor);
-    steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromDoor.z), kind: "walk" });
-    curLaneZ = fromDoor.z;
-  } else if (fromPos.z > 3.68) {
-    if (Math.abs(fromPos.x) > 1.35) {
-      steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 4.25), kind: "walk" });
+  if (fromFloor === toFloor) {
+    for (const pt of findObstacleFreeFloorPath(
+      fromFloor,
+      fromPos.x,
+      fromPos.z,
+      toPos.x,
+      toPos.z
+    )) {
+      steps.push({ pos: pt, kind: "walk" });
     }
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 3.85), kind: "walk" });
-    curLaneZ = 3.85;
-  } else if (Math.abs(fromPos.x) < 1.05 && fromPos.z > 0.55 && fromPos.z < 2.75) {
-    steps.push({ pos: new THREE.Vector3(fromPos.x, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
-    curLaneZ = 2.95;
-  } else if (Math.abs(fromPos.x) < 1.15) {
-    steps.push({ pos: new THREE.Vector3(exitX, FLOOR_Y[fromFloor], fromPos.z), kind: "walk" });
+    return steps;
   }
 
-  const destCorridorZ = toDoor
-    ? toDoor.z
-    : toPos.z > 3.68
-      ? 3.85
-      : toPos.z;
-
-  // Step 2: Cross-floor travel via 5-person Lift Door (z = 2.95), or side-switch around Lift Shaft
-  if (fromFloor !== toFloor) {
-    steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], 2.95), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95), kind: "board_lift" });
-
-    // After exiting lift at z = 2.95 on toFloor, step sideways onto safe lane entryX before turning
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 2.95), kind: "walk" });
-    curLaneX = entryX;
-    curLaneZ = 2.95;
-  } else if (Math.sign(curLaneX) !== Math.sign(entryX)) {
-    const crossZ = curLaneZ <= 0.45 && destCorridorZ <= 0.45 ? 0.25 : 2.95;
-    steps.push({ pos: new THREE.Vector3(curLaneX, FLOOR_Y[fromFloor], crossZ), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], crossZ), kind: "walk" });
-    curLaneX = entryX;
+  // Leg 1: Walk cleanly around furniture/walls to Lift Waiting Area on fromFloor
+  for (const pt of findObstacleFreeFloorPath(
+    fromFloor,
+    fromPos.x,
+    fromPos.z,
+    0,
+    2.95
+  )) {
+    steps.push({ pos: pt, kind: "walk" });
   }
-
-  // Step 3: Enter destination zone along safe lane entryX -> doorway -> room aisle -> target spot
-  if (toDoor) {
-    const insideX = toDoor.side === "left" ? -2.25 : 2.25;
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
-    steps.push({ pos: new THREE.Vector3(insideX, FLOOR_Y[toFloor], toDoor.z), kind: "walk" });
-    appendRoomAisleEntry(steps, toFloor, toPos, toDoor);
-  } else if (toPos.z > 3.68) {
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 3.85), kind: "walk" });
-    if (Math.abs(toPos.x) > 1.35) {
-      steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], 4.25), kind: "walk" });
-    }
+  if (steps.length > 0) {
+    steps[steps.length - 1] = {
+      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95),
+      kind: "board_lift",
+    };
   } else {
-    steps.push({ pos: new THREE.Vector3(entryX, FLOOR_Y[toFloor], toPos.z), kind: "walk" });
+    steps.push({
+      pos: new THREE.Vector3(0, FLOOR_Y[fromFloor], 2.95),
+      kind: "board_lift",
+    });
   }
 
-  steps.push({ pos: toPos.clone(), kind: "walk" });
+  // Leg 2: After exiting lift at z = 2.95 on toFloor, route cleanly around all chairs/sofas/desks to target
+  for (const pt of findObstacleFreeFloorPath(toFloor, 0, 2.95, toPos.x, toPos.z)) {
+    steps.push({ pos: pt, kind: "walk" });
+  }
   return steps;
 }
 
@@ -2744,7 +2842,20 @@ function OfficeWorldSimulation({
             }
           }
 
-          if (arrived) {
+          // When close to a seated destination, sit straight down without walking in place!
+          if (
+            roam.waypoints.length === 1 &&
+            roam.finalPose !== "standing" &&
+            Math.hypot(
+              roam.finalPos.x - roam.pos.x,
+              roam.finalPos.z - roam.pos.z
+            ) <= 0.38
+          ) {
+            roam.waypoints = [];
+            walkingNow = false;
+            roam.stuckTicks = 0;
+            roam.phase = "SITTING_DOWN";
+          } else if (arrived) {
             roam.waypoints.shift();
             roam.stuckTicks = 0;
             if (nextWp.kind === "board_lift") {
@@ -2857,9 +2968,12 @@ function OfficeWorldSimulation({
         }
       } else if (roam.phase === "SITTING_DOWN") {
         walkingNow = false;
+        roam.pos.x = THREE.MathUtils.lerp(roam.pos.x, roam.finalPos.x, Math.min(1, dt * 8));
+        roam.pos.z = THREE.MathUtils.lerp(roam.pos.z, roam.finalPos.z, Math.min(1, dt * 8));
         roam.rotY = roam.finalRotY;
         roam.sitBlend = Math.min(1, roam.sitBlend + dt * SIT_SPEED);
         if (roam.sitBlend >= 0.99) {
+          roam.pos.copy(roam.finalPos);
           roam.sitBlend = 1;
           roam.phase = "AT_SPOT";
         }
@@ -3436,8 +3550,8 @@ function OfficeBuilding3D({
           />
         </mesh>
       ))}
-      {/* 2-Seater Gaming Sofa at [-6.8, 6.4, 0.3] */}
-      <PlushSofa position={[-6.8, 6.4, 0.3]} rotationY={Math.PI} color="#581c87" width={2.15} />
+      {/* 3-Seater Gaming Sofa at [-6.65, 6.4, 0.35] facing Pingpong Table */}
+      <PlushSofa position={[-6.65, 6.4, 0.35]} rotationY={Math.PI} color="#581c87" width={2.65} />
       <TextPillBillboard
         text="Ruang Game"
         position={[-6.6, 8.95, -2.8]}
