@@ -73,6 +73,37 @@ export interface FullScriptPlan {
   approvedAt?: string;
 }
 
+export type SocialPlatformId =
+  | "manual_pack"
+  | "tiktok"
+  | "instagram"
+  | "facebook"
+  | "webhook";
+
+export type TikTokPublishMode = "draft" | "direct";
+
+export interface SocialPublishResult {
+  platform: SocialPlatformId;
+  label: string;
+  status: "sent" | "manual_ready" | "error";
+  message: string;
+  externalId?: string;
+  publishedAt: string;
+}
+
+export interface SocialConnectionSummary {
+  tiktokConnected: boolean;
+  tiktokOAuthConfigured: boolean;
+  tiktokMode: TikTokPublishMode;
+  instagramConnected: boolean;
+  facebookConnected: boolean;
+  webhookConnected: boolean;
+  hasMetaToken: boolean;
+  instagramAccountIdMasked: string;
+  facebookPageIdMasked: string;
+  webhookUrlPreview: string;
+}
+
 export interface GeminiAnalysisPayload {
   targetInstruction: string;
   targetDurationSeconds?: number;
@@ -84,6 +115,7 @@ export interface GeminiAnalysisPayload {
   selectedIdeaId?: string;
   fullScript?: FullScriptPlan;
   ffmpegPlan?: FfmpegCutPlan;
+  publishResults?: SocialPublishResult[];
   analyzedAt: string;
   mode: "gemini-api" | "local-fallback";
 }

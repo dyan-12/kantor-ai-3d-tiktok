@@ -37,6 +37,7 @@ yarn-error.log*
 # local dev storage & uploads
 .local-agency-db.json
 .local-auth-db.json
+.local-social-db.json
 /public/uploads/*
 !/public/uploads/.gitkeep
 

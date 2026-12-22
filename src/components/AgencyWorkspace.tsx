@@ -39,6 +39,8 @@ import type {
   AgentRecord,
   OfficeMemoRecord,
   ProjectStatus,
+  SocialConnectionSummary,
+  SocialPlatformId,
   VideoProjectRecord,
 } from "@/types/agency";
 import type {
@@ -94,6 +96,8 @@ export function AgencyWorkspace() {
   }>({ loading: true, authenticated: false, role: null, username: null });
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [deviceClock, setDeviceClock] = useState<DeviceClockInfo | null>(null);
+  const [socialSummary, setSocialSummary] =
+    useState<SocialConnectionSummary | null>(null);
 
   const [snapshot, setSnapshot] = useState<AgencySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -193,6 +197,17 @@ export function AgencyWorkspace() {
             username: null,
           });
         }
+      }
+      try {
+        const sRes = await fetch("/api/social/settings", { cache: "no-store" });
+        if (sRes.ok) {
+          const sData = (await sRes.json()) as {
+            summary?: SocialConnectionSummary;
+          };
+          if (active && sData.summary) setSocialSummary(sData.summary);
+        }
+      } catch {
+        // non-blocking
       }
     };
     void checkAuth();
@@ -579,9 +594,12 @@ export function AgencyWorkspace() {
     await fetchSnapshot(false);
   }
 
-  async function handleApproveAndUnlock(projectId: string) {
+  async function handleApproveAndUnlock(
+    projectId: string,
+    platforms: SocialPlatformId[] = ["manual_pack"]
+  ) {
     setBusyStage(
-      "Konfirmasi Owner diterima — membuka kunci TikTok Publisher (Zeta)..."
+      "Konfirmasi Owner diterima — membuka kunci Publisher & menyiapkan distribusi..."
     );
     try {
       const approveRes = await fetch(`/api/projects/${projectId}/approve`, {
@@ -595,10 +613,12 @@ export function AgencyWorkspace() {
       await delay(900);
 
       setBusyStage(
-        "Zeta (TikTok Publisher Terbuka) menuntaskan tahapan akhir publikasi..."
+        "Zeta (Publisher Terbuka) menuntaskan rilis ke jalur terpilih..."
       );
       const pubRes = await fetch(`/api/projects/${projectId}/publish`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platforms }),
       });
       const pubData = (await pubRes.json()) as { error?: string };
       if (!pubRes.ok) {
@@ -608,7 +628,7 @@ export function AgencyWorkspace() {
       await fetchSnapshot(false);
       setToast({
         type: "success",
-        text: "Disetujui Owner! TikTok Publisher terbuka dan tahapan akhir selesai.",
+        text: "Disetujui Owner! Publisher terbuka dan hasil distribusi tersedia di panel laporan.",
       });
     } finally {
       setBusyStage(null);
@@ -1386,6 +1406,7 @@ export function AgencyWorkspace() {
                 project={activeProject}
                 busyStage={busyStage}
                 readOnly={isGuest}
+                socialSummary={socialSummary}
                 onSelectIdea={handleSelectIdea}
                 onRegenerateIdeas={handleRegenerateIdeas}
                 onApproveScript={handleApproveScript}
@@ -1448,8 +1469,16 @@ export function AgencyWorkspace() {
           open={apiModalOpen}
           apiKey={geminiKey}
           model={geminiModel}
+          socialSummary={socialSummary}
           onClose={() => setApiModalOpen(false)}
           onSave={handleSaveApiSettings}
+          onSocialUpdated={(nextSummary) => {
+            setSocialSummary(nextSummary);
+            setToast({
+              type: "success",
+              text: "Pengaturan koneksi TikTok, IG, Facebook & Webhook diperbarui.",
+            });
+          }}
         />
       )}
 

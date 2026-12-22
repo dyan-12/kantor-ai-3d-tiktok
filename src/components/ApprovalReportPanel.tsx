@@ -3,8 +3,12 @@
 import { useRef, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
+  ExternalLink,
   FileCheck2,
   Film,
   Lightbulb,
@@ -16,15 +20,22 @@ import {
   Save,
   Scissors,
   Send,
+  Share2,
   ShieldAlert,
   Unlock,
 } from "lucide-react";
-import type { ProjectStatus, VideoProjectRecord } from "@/types/agency";
+import type {
+  ProjectStatus,
+  SocialConnectionSummary,
+  SocialPlatformId,
+  VideoProjectRecord,
+} from "@/types/agency";
 
 interface ApprovalReportPanelProps {
   project: VideoProjectRecord;
   busyStage: string | null;
   readOnly?: boolean;
+  socialSummary?: SocialConnectionSummary | null;
   onSelectIdea: (projectId: string, ideaId: string) => Promise<void>;
   onRegenerateIdeas: (projectId: string) => Promise<void>;
   onApproveScript: (
@@ -42,7 +53,10 @@ interface ApprovalReportPanelProps {
     projectId: string,
     payload: { caption: string; hashtags: string }
   ) => Promise<void>;
-  onApproveAndUnlock: (projectId: string) => Promise<void>;
+  onApproveAndUnlock: (
+    projectId: string,
+    platforms: SocialPlatformId[]
+  ) => Promise<void>;
   onRequestRevision: (projectId: string, notes: string) => Promise<void>;
   onRunPipeline: (projectId: string, fromEditorOnly?: boolean) => Promise<void>;
 }
@@ -93,6 +107,7 @@ export function ApprovalReportPanel({
   project,
   busyStage,
   readOnly = false,
+  socialSummary = null,
   onSelectIdea,
   onRegenerateIdeas,
   onApproveScript,
@@ -118,6 +133,15 @@ export function ApprovalReportPanel({
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+  const [copiedPack, setCopiedPack] = useState(false);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>(() => {
+    const init: SocialPlatformId[] = ["manual_pack"];
+    if (socialSummary?.tiktokConnected) init.push("tiktok");
+    if (socialSummary?.instagramConnected) init.push("instagram");
+    if (socialSummary?.facebookConnected) init.push("facebook");
+    if (socialSummary?.webhookConnected) init.push("webhook");
+    return init;
+  });
 
   const badge = STATUS_BADGE_MAP[project.status];
   const isIdeaReview = project.status === "IDEA_REVIEW";
@@ -230,13 +254,31 @@ export function ApprovalReportPanel({
       if (caption !== project.caption || hashtags !== project.hashtags) {
         await onSaveMetadata(project.id, { caption, hashtags });
       }
-      await onApproveAndUnlock(project.id);
+      await onApproveAndUnlock(project.id, selectedPlatforms);
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : "Gagal menyetujui proyek."
       );
     } finally {
       setSubmittingAction(false);
+    }
+  }
+
+  function togglePlatform(plat: SocialPlatformId) {
+    setSelectedPlatforms((prev) =>
+      prev.includes(plat) ? prev.filter((p) => p !== plat) : [...prev, plat]
+    );
+  }
+
+  async function handleCopyCaptionAndTags() {
+    const text = [caption.trim(), hashtags.trim()].filter(Boolean).join("\n\n");
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPack(true);
+      window.setTimeout(() => setCopiedPack(false), 2200);
+    } catch {
+      setActionError("Gagal menyalin ke clipboard browser.");
     }
   }
 
@@ -826,9 +868,129 @@ export function ApprovalReportPanel({
             )}
           </form>
 
+          {/* Paket Siap Upload (100% Aman untuk Akun Creator) */}
+          <div className="mt-5 space-y-2.5 rounded-xl border border-sky-500/30 bg-sky-950/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
+                <Share2 className="h-3.5 w-3.5 text-sky-400" />
+                <span>Paket Siap Upload (100% Aman + Pilih Sound Viral)</span>
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {videoSrc && (
+                <a
+                  href={videoSrc}
+                  download
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Unduh Video</span>
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleCopyCaptionAndTags()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+              >
+                {copiedPack ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-sky-400" />
+                )}
+                <span>{copiedPack ? "Caption Tersalin!" : "Salin Caption & Hashtag"}</span>
+              </button>
+              <a
+                href="https://www.tiktok.com/tiktokstudio/upload"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-pink-500/40 bg-pink-950/30 px-2.5 py-1.5 text-[11px] font-medium text-pink-200 hover:bg-pink-900/40"
+              >
+                <span>TikTok Studio</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://business.facebook.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-500/40 bg-indigo-950/30 px-2.5 py-1.5 text-[11px] font-medium text-indigo-200 hover:bg-indigo-900/40"
+              >
+                <span>Meta Suite (IG/FB)</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+
           {/* Owner Manual Decision Controls */}
           {isPendingApproval && !readOnly && (
             <div className="mt-5 space-y-3 border-t border-slate-800 pt-4">
+              <div>
+                <p className="mb-2 text-xs font-medium text-slate-300">
+                  Pilih Jalur Distribusi Setelah Anda Setujui:
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      {
+                        id: "manual_pack",
+                        label: "Paket Siap Upload (Aman)",
+                        connected: true,
+                      },
+                      {
+                        id: "tiktok",
+                        label: `TikTok (${socialSummary?.tiktokMode === "direct" ? "Direct" : "Draft"})`,
+                        connected: Boolean(socialSummary?.tiktokConnected),
+                      },
+                      {
+                        id: "instagram",
+                        label: "Instagram Reels",
+                        connected: Boolean(socialSummary?.instagramConnected),
+                      },
+                      {
+                        id: "facebook",
+                        label: "Facebook Page / Reels",
+                        connected: Boolean(socialSummary?.facebookConnected),
+                      },
+                      {
+                        id: "webhook",
+                        label: "Webhook (n8n / Make)",
+                        connected: Boolean(socialSummary?.webhookConnected),
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const checked = selectedPlatforms.includes(item.id);
+                    return (
+                      <label
+                        key={item.id}
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] transition-colors ${
+                          checked
+                            ? "border-emerald-500/50 bg-emerald-950/25 text-slate-100"
+                            : "border-slate-800 bg-slate-950 text-slate-400"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => togglePlatform(item.id)}
+                            className="h-3.5 w-3.5 rounded accent-emerald-500"
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                            item.connected
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-slate-800 text-slate-400"
+                          }`}
+                        >
+                          {item.connected ? "Terkonek" : "Manual"}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -899,12 +1061,46 @@ export function ApprovalReportPanel({
           )}
 
           {project.status === "PUBLISHED" && (
-            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-3 text-xs text-emerald-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              <span>
-                Disetujui Owner &amp; selesai diproses oleh TikTok Publisher.
-                Terminal siap untuk proyek berikutnya.
-              </span>
+            <div className="mt-4 space-y-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/35 p-3 text-xs text-emerald-200">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>
+                  Disetujui Owner &amp; diproses oleh Terminal Publisher.
+                </span>
+              </div>
+              {project.geminiAnalysis?.publishResults &&
+                project.geminiAnalysis.publishResults.length > 0 && (
+                  <div className="space-y-1.5 border-t border-emerald-500/20 pt-2">
+                    {project.geminiAnalysis.publishResults.map((res, idx) => (
+                      <div
+                        key={`${res.platform}-${idx}`}
+                        className="flex flex-col gap-0.5 rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-100">
+                            {res.label}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                              res.status === "sent"
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : res.status === "error"
+                                  ? "bg-rose-500/20 text-rose-300"
+                                  : "bg-sky-500/20 text-sky-300"
+                            }`}
+                          >
+                            {res.status === "sent"
+                              ? "TERKIRIM API"
+                              : res.status === "error"
+                                ? "GAGAL API"
+                                : "SIAP UPLOAD"}
+                          </span>
+                        </div>
+                        <p className="text-slate-300">{res.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
             </div>
           )}
         </div>

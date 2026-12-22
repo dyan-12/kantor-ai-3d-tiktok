@@ -6,6 +6,8 @@ import {
   updateManyAgentsState,
   updateProject,
 } from "@/db/repository";
+import { publishToSelectedPlatforms } from "@/lib/social-publisher";
+import type { SocialPlatformId } from "@/types/agency";
 
 export async function POST(
   request: NextRequest,
@@ -31,16 +33,43 @@ export async function POST(
       );
     }
 
+    const body = (await request.json().catch(() => ({}))) as {
+      platforms?: SocialPlatformId[];
+    };
+
+    const rawOrEdited = (project.editedVideoUrl || project.rawVideoUrl || "").trim();
+    const resolvedVideoUrl =
+      rawOrEdited && !rawOrEdited.startsWith("http")
+        ? `${request.nextUrl.origin}${rawOrEdited.startsWith("/") ? "" : "/"}${rawOrEdited}`
+        : rawOrEdited;
+
+    const publishResults = await publishToSelectedPlatforms({
+      project,
+      resolvedVideoUrl,
+      platforms: body.platforms,
+    });
+
     const updated = await updateProject(id, {
       status: "PUBLISHED",
+      geminiAnalysis: project.geminiAnalysis
+        ? {
+            ...project.geminiAnalysis,
+            publishResults,
+          }
+        : undefined,
     });
+
+    const sentCount = publishResults.filter((r) => r.status === "sent").length;
+    const summaryText = publishResults
+      .map((r) => `${r.label}: ${r.status === "sent" ? "Terkirim" : r.status === "manual_ready" ? "Siap Upload" : `Gagal (${r.message})`}`)
+      .join(" | ");
 
     await updateManyAgentsState([
       {
         id: "tiktok-publisher",
         status: "DONE",
         activity: "Kerja",
-        currentTask: `Selesai rilis ${id} — siap dikunci ulang untuk proyek baru`,
+        currentTask: `Selesai proses rilis ${id} (${sentCount > 0 ? `${sentCount} API terkirim` : "Paket Siap Upload"})`,
         role: "TikTok Publisher [Terbuka]",
       },
       {
@@ -55,10 +84,10 @@ export async function POST(
       projectId: id,
       fromAgent: "Zeta (TikTok Publisher)",
       toAgent: "Pak Arya (CEO) & Seluruh Tim",
-      message: `Konten ${id} ("${project.title}") selesai dipaketkan & dirilis ke antrean TikTok dengan caption final yang disetujui Owner!`,
+      message: `Publikasi ${id} selesai diproses -> ${summaryText}`,
     });
 
-    return NextResponse.json({ project: updated });
+    return NextResponse.json({ project: updated, publishResults });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Gagal menyelesaikan tahap publisher.";
     return NextResponse.json({ error: message }, { status: 500 });
