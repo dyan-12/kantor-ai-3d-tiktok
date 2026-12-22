@@ -148,6 +148,7 @@ export interface GeminiAnalysisPayload {
   recommendedPublishTime?: string;
   agentHandoffs?: AgentHandoffPacket[];
   publishResults?: SocialPublishResult[];
+  workflowState?: Record<string, unknown>;
   analyzedAt: string;
   mode: "gemini-api" | "local-fallback";
 }
